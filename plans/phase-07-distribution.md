@@ -85,3 +85,5 @@ READY → WAITING_VALIDATION em 2026-10-26. Pedido explícito de tornar o repo p
 ## F07-20 — Release 0.2.27
 
 READY → IN_PROGRESS em 2026-12-21, por pedido explícito. Branch `codex/F04-14-preferencias-reuniao`. Escopo: preferências F04-14, quatro manifests de versão, testes desktop/mídia e release, integração na main e publicação do instalador e manifesto. Verificar os quatro assets e checksum. Instalação e atualização reais ficam WAITING_VALIDATION.
+
+WAITING_VALIDATION em 2026-12-21. Commit `f4c704f` integrado por fast-forward, main e tag anotada `v0.2.27` enviadas atomicamente. CI da tag 50840145044 PASS; workflow 50840144978 PASS (Windows 6m43s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.27. Quatro assets baixados e conferidos, instalador de 8.405.340 bytes, SHA-256 `285882985b2a478e7d5f79fea12f94e2ab03dbc498c74874ea145c83acdaced3` compatível com SHA256SUMS e digest do GitHub; latest.json declara a versão e URL corretas, assinatura igual à do .sig. Testes de release 6/6 PASS no Windows. Instalação e chamada real pendentes, WAITING_VALIDATION.
