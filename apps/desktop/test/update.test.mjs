@@ -57,7 +57,9 @@ test("a failed check tries again after the retry delay, not the interval", async
   assert.deepEqual(seen, ["0.3.0"]);
 });
 
-test("a wake checks again only past the gap", async () => {
+test("a wake checks again only past the gap", (t) => {
+  let now = 1000;
+  t.mock.method(Date, "now", () => now);
   let checks = 0;
   let signal = () => {};
   const stop = watchUpdates(
@@ -74,10 +76,10 @@ test("a wake checks again only past the gap", async () => {
     },
     10,
   );
-  await tick();
+  t.after(stop);
   signal();
   assert.equal(checks, 1);
-  await new Promise((resolve) => setTimeout(resolve, 15));
+  now += 15;
   signal();
   assert.equal(checks, 2);
   stop();

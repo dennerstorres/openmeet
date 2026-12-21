@@ -1,6 +1,6 @@
 [package]
 name = "openmeet-desktop"
-version = "0.2.26"
+version = "0.2.27"
 description = "OpenMeet desktop shell"
 authors = ["OpenMeet"]
 license = "Apache-2.0"

@@ -1,4 +1,13 @@
 import type { ReactNode } from "react";
+import { SpeakerMuteRegular } from "@fluentui/react-icons";
+
+export function LocalMuteIndicator() {
+  return (
+    <span className="local-mute-indicator" title="Silenciado para mim" role="img" aria-label="Silenciado para mim">
+      <SpeakerMuteRegular aria-hidden="true" />
+    </span>
+  );
+}
 
 // Inline stroke icons. Decorative: the button around each one carries the label.
 

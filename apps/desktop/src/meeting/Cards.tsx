@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@fluentui/react-components";
 import { Face } from "./images";
+import { LocalMuteIndicator } from "./Icons";
 import { useContextMenu, type MenuItem } from "./ContextMenu";
 import {
   applyPlayback,
@@ -178,7 +179,7 @@ function CardView(props: {
           {name}
         </span>
         {props.speaking ? <span className="sr">falando</span> : null}
-        {hearable && !props.playback.heard ? <span className="badge">mudo aqui</span> : null}
+        {!card.local && !props.playback.heard ? <LocalMuteIndicator /> : null}
         <Button appearance="subtle" size="small" aria-pressed={props.pinned} onClick={props.onPin}>
           {props.pinned ? "Soltar" : "Fixar"}
         </Button>

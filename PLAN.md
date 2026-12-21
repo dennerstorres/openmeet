@@ -1,5 +1,9 @@
 # PLAN — roadmap executável (fonte de verdade)
 
+F07-20 — Release 0.2.27: IN_PROGRESS em 2026-12-21, por pedido explícito do usuário. Integração F04-14 (preferências locais de reunião) e versão nos quatro manifests. Gates locais, merge por fast-forward, push atômico da main/tag e conferência dos assets. Instalação e chamada real continuam WAITING_VALIDATION.
+
+F04-14 — Preferências da reunião: WAITING_VALIDATION em 2026-12-21. Ícone de silêncio local nos cards e ocupantes; mute e volume lembrados por conta, instância e participante; ativação do desfoque salva neste aparelho. Desktop 52/52 e mídia 103/103, typecheck, ESLint e builds Vite desktop/web nos testes PASS. Falta confirmar a aparência, o áudio e o efeito com câmera real no .exe/web e revisão independente. Branch `codex/F04-14-preferencias-reuniao`.
+
 F07-19 — Release 0.2.26: WAITING_VALIDATION em 2026-11-27, por pedido explícito do usuário. Commit `270dfb9`, fast-forward, `main` e tag `v0.2.26` enviados; release 46081595217 PASS e assets conferidos. Escopo: integrar a F17 (telemetria de tela consentida e interruptores de experimento, sem mudar padrões de mídia do ADR 0029; G17 aprovado tecnicamente pelo Codex), versão `0.2.26` nos quatro manifests, gates locais, fast-forward na `main`, tag `v0.2.26`, push atômico, publicação e conferência dos assets. Instalação e F17-08 permanecem `WAITING_VALIDATION`.
 
 F07-18 — Release 0.2.25: WAITING_VALIDATION em 2026-11-07. Commit `3729971`, integração fast-forward, `main` e tag `v0.2.25` enviados; workflow de release 42430073901 PASS. Instalador, assinatura, `latest.json` e `SHA256SUMS` publicados e conferidos; SHA-256 `e4033df6485bed4570774ce2641790c692c713d93884a63cb062514e9e301f1b`. Instalação e validação visual do painel permanecem pendentes.
@@ -100,6 +104,7 @@ F09-08 — Presença dos membros do servidor: WAITING_VALIDATION. Implementada e
 | F04-11 | Reuniões | Rádio: entrada de áudio do PC na sala (ADR 0022) | F04-09 | WAITING_VALIDATION | Claude | G4,G10,G12 |
 | F04-12 | Reuniões | Configurações globais de áudio, vídeo e diagnóstico | F04-11 | WAITING_VALIDATION | Claude | G4 |
 | F04-13 | Reuniões | Remover salas e servidores (ADR 0023) | F04-12 | WAITING_VALIDATION | Claude | G4,G10 |
+| F04-14 | Reuniões | Preferências de áudio individual e blur | F04-02 | WAITING_VALIDATION | Codex | G4,G9,G12 |
 | F05-01 | Desktop | Bandeja, atalhos, notificações, sessão | F04-04 | IMPLEMENTED | Grok | G5 |
 | F06-01 | Resiliência | Stats WebRTC/logs/reconexão/export | F05-01 | IMPLEMENTED | Grok | G6 |
 | F07-01 | Infra | Compose/TLS/TURN/backup/restauração | F06-01 | IMPLEMENTED | Grok | G7 |

@@ -96,3 +96,8 @@ A reunião troca microfone, saída e câmera sem criar outra sala. O relógio se
 
 ## Observação
 Não concluir fase por implementação superficial ou mocks. Dependências externas e validações reais precisam de evidência ou status WAITING_VALIDATION.
+
+## F04-14 — preferências de reunião
+READY em 2026-12-21 por pedido explícito, sobre os controles F04-02 e a sidebar F09-04 já implementados. Escopo: indicador de silêncio local no card e lista; mute/volume individual por conta e instância; restaurar blur local ao iniciar o aplicativo. Branch `codex/F04-14-preferencias-reuniao`. Arquivos previstos: MeetingApp.tsx, Cards.tsx, Icons.tsx, App.css, meeting-preferences.ts, video-background.ts, testes desktop/mídia e documentação. Testes: persistência/releitura, isolamento de conta/instância, dados inválidos, processor suportado/incompatível, typecheck, lint e builds. Prova em chamada real permanece pendente.
+
+WAITING_VALIDATION em 2026-12-21. Implementação e testes automatizados concluídos; 52/52 desktop, 103/103 mídia, typecheck, ESLint e builds Vite desktop/web PASS. O teste do atualizador que dependia de um intervalo de 10 ms foi estabilizado com relógio controlado. Handoff em HISTORY.md. Conferir no .exe e na web: silenciar um colega, conferir o ícone em ambos os locais, sair e voltar, reiniciar, conferir volume/mute restaurados, voltar a ouvir e reiniciar novamente. Ativar/desativar blur e reiniciar com câmera desligada; ligar a câmera e conferir o efeito escolhido. Revisão independente pendente.

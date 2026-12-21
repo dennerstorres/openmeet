@@ -57,6 +57,8 @@ import desktopPackage from "../../package.json";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { holdMeetingLock } from "../shell/background";
 import { CardStage, type GridCapacity } from "./Cards";
+import { LocalMuteIndicator } from "./Icons";
+import { playbackKey, readPlayback, savePlayback, storedBlurEnabled, saveBlurEnabled } from "./meeting-preferences";
 import { MenuRow, type MenuItem as ActionItem } from "./ContextMenu";
 import { Face, ImagePicker } from "./images";
 import { ConfirmDialog, IconAction } from "./fluent";
@@ -492,7 +494,7 @@ export function MeetingApp() {
       sessionRef.current = new LiveKitPocSession({
         appVersion: desktopPackage.version,
         client: __WEB__ ? "web" : "desktop",
-        videoBackground: { blurRadius: storedBlurRadius() },
+        videoBackground: { blurRadius: storedBlurRadius(), enabled: storedBlurEnabled() },
       });
       sessionRef.current.setSoundVolume(storedSoundVolume());
       // Before the microphone exists this only keeps the choice; it is wired when the microphone starts.
@@ -950,11 +952,15 @@ export function MeetingApp() {
   }
 
   function levelFor(id: string): PlaybackLevel {
-    return levels[id] ?? DEFAULT_PLAYBACK;
+    const key = playbackKey(state.origin, state.userId, id);
+    return levels[key] ?? (id.startsWith("person:") ? readPlayback(key) : undefined) ?? DEFAULT_PLAYBACK;
   }
 
   function changeLevel(id: string, patch: Partial<PlaybackLevel>): void {
-    setLevels((current) => ({ ...current, [id]: nextPlayback(current[id] ?? DEFAULT_PLAYBACK, patch) }));
+    const key = playbackKey(state.origin, state.userId, id);
+    const level = nextPlayback(levelFor(id), patch);
+    if (state.origin !== null && state.userId !== null && id.startsWith("person:")) savePlayback(key, level);
+    setLevels((current) => ({ ...current, [key]: level }));
   }
 
   /** ADR 0013: actions on a person, shared by the card menu and the room list. */
@@ -1380,6 +1386,7 @@ export function MeetingApp() {
                                 </span>
                               </span>
                               <span className="room-name">{person.label}</span>
+                              {person.id !== state.userId && !levelFor(`person:${person.id}`).heard ? <LocalMuteIndicator /> : null}
                               {(state.canCreate || state.role === "admin") && !media.participants.some((p) => p.local && p.identity === person.id) ? (
                                 <IconAction
                                   danger
@@ -1824,7 +1831,10 @@ export function MeetingApp() {
                   disabled={!media.backgroundBlurSupported || controlPending}
                   onChange={(_, data) => {
                     const enabled = data.checked === true;
-                    void runControl("blur de fundo", () => session().setBackgroundBlur(enabled));
+                    void runControl("blur de fundo", async () => {
+                      await session().setBackgroundBlur(enabled);
+                      saveBlurEnabled(enabled);
+                    });
                   }}
                 />
                 {media.backgroundBlurSupported ? (

@@ -17,3 +17,6 @@ O usuário escolhe o raio do blur entre 2 e 30 px; 10 continua o padrão. Só o 
 WebAssembly exige uma diretiva CSP específica, limitada a `wasm-unsafe-eval`; `unsafe-eval` geral continua proibido. O usuário autorizou essa mudança em 2026-10-23. Modelo e runtime têm aviso Apache-2.0 no bundle e versão fixada no lockfile.
 
 O efeito consome GPU/CPU e bateria. WebView2, Chrome, Edge, Firefox e celular físico exigem prova; testes unitários não aprovam qualidade de recorte, FPS, temperatura nem uso prolongado. A UI avisa o custo local e não promete suporte quando as APIs necessárias faltam.
+
+## Adendo 2026-12-21 — preferência de ativação (F04-14)
+A pedido explícito do usuário, o estado ligado/desligado passa a ser salvo localmente junto da intensidade. A primeira utilização continua desligada. O processador só é aplicado quando a câmera for ativada e houver suporte; não inicia a câmera automaticamente.

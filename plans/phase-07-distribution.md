@@ -81,3 +81,7 @@ Não concluir fase por implementação superficial ou mocks. Dependências exter
 
 ## F07-07 — 0.2.3 pelo GitHub Release
 READY → WAITING_VALIDATION em 2026-10-26. Pedido explícito de tornar o repo público e publicar a release. Auditoria do histórico com gitleaks v8.21.2 (93 commits, todas as branches) sem achados. A tag `v0.2.2` falhou no `rust-toolchain` sem `toolchain`; corrigido com `1.98.1` e versão subida para 0.2.3, porque a 0.2.2 já foi instalada à mão. Falta instalar a 0.2.3 e validar a atualização para a próxima versão.
+
+## F07-20 — Release 0.2.27
+
+READY → IN_PROGRESS em 2026-12-21, por pedido explícito. Branch `codex/F04-14-preferencias-reuniao`. Escopo: preferências F04-14, quatro manifests de versão, testes desktop/mídia e release, integração na main e publicação do instalador e manifesto. Verificar os quatro assets e checksum. Instalação e atualização reais ficam WAITING_VALIDATION.

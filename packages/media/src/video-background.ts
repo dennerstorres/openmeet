@@ -15,6 +15,7 @@ export interface VideoBackgroundOptions {
   assetBase?: () => string;
   /** Strength restored from the user's saved choice; clamped like any later change. */
   blurRadius?: number;
+  enabled?: boolean;
 }
 
 /** Blur radius in pixels. 10 is the moderate default of ADR 0016; the range keeps the face readable and the cost bounded. */
@@ -45,6 +46,7 @@ export class VideoBackground {
     this.createProcessor = options.create ?? BackgroundProcessor;
     this.assetBase = options.assetBase ?? defaultAssetBase;
     if (options.blurRadius !== undefined) this.radius = clampBlurRadius(options.blurRadius);
+    this.enabled = options.enabled === true && this.isSupported;
   }
 
   get isSupported(): boolean {

@@ -51,7 +51,7 @@ test("background blur stays local, switches without replacing the processor and 
 });
 
 test("unsupported clients reject enabling blur and can keep it disabled", async () => {
-  const effect = new VideoBackground({ supported: () => false });
+  const effect = new VideoBackground({ supported: () => false, enabled: true });
   assert.equal(effect.isSupported, false);
   await effect.setEnabled(undefined, false);
   await assert.rejects(effect.setEnabled(undefined, true), /not supported/);
@@ -97,4 +97,31 @@ test("blur strength changes in place on the published track and is clamped", asy
   assert.equal(effect.blurRadius, 12);
   assert.equal(clampBlurRadius(Number.NaN), 10);
   assert.equal(clampBlurRadius(7.6), 8);
+});
+
+test("saved blur applies to the next camera without starting capture", async () => {
+  let attached = 0;
+  const effect = new VideoBackground({
+    enabled: true,
+    blurRadius: 18,
+    supported: () => true,
+    assetBase: () => "https://meet.example/media/",
+    create: (options) => {
+      assert.equal(options.mode, "background-blur");
+      assert.equal(options.blurRadius, 18);
+      return { async switchTo() {} };
+    },
+  });
+  const track = {
+    async setProcessor() {
+      attached += 1;
+    },
+  } as unknown as LocalVideoTrack;
+  assert.equal(effect.isEnabled, true);
+  assert.equal(attached, 0);
+  await effect.apply(track);
+  assert.equal(attached, 1);
+  await effect.setEnabled(track, false);
+  await effect.apply(track);
+  assert.equal(attached, 1);
 });

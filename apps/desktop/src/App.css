@@ -1656,6 +1656,22 @@ video {
   white-space: nowrap;
 }
 
+.local-mute-indicator {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger-text);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.card .local-mute-indicator {
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--overlay);
+}
+
 .card footer button:where(:not([class*="fui-"])) {
   margin-left: auto;
   padding: 4px 8px;
