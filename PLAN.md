@@ -1,6 +1,8 @@
 # PLAN — roadmap executável (fonte de verdade)
 
-Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02). As demais aguardam aprovação.
+Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02) e a 3 (F06-03). As demais aguardam aprovação.
+
+F06-03 — Reingresso automático na chamada (achado E3, `docs/reviews/evolution-audit-2026-12-22.md`): WAITING_VALIDATION em 2026-12-22. Depois que o SDK desiste, o cliente pede outro `join` e reconecta, em até 8 tentativas com espera de 1 a 30 s. Só para queda de rede ou do servidor. Testes automáticos passam; falta o M07 com rede real (`docs/TEST_MATRIX.md`), no `.exe` e na web, e revisão independente. Branch `task/F06-03-reingresso-automatico`.
 
 F07-20 — Release 0.2.27: WAITING_VALIDATION em 2026-12-21. Commit `f4c704f` integrado por fast-forward, main e tag anotada `v0.2.27` enviadas atomicamente. CI da tag 50840145044 PASS; workflow 50840144978 PASS (Windows 6m43s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.27. Quatro assets baixados e conferidos, instalador de 8.405.340 bytes, SHA-256 `285882985b2a478e7d5f79fea12f94e2ab03dbc498c74874ea145c83acdaced3` compatível com SHA256SUMS e digest do GitHub; latest.json declara a versão e URL corretas, assinatura igual à do .sig. Testes de release 6/6 PASS no Windows. Instalação e chamada real pendentes, WAITING_VALIDATION.
 
@@ -110,6 +112,7 @@ F09-08 — Presença dos membros do servidor: WAITING_VALIDATION. Implementada e
 | F05-01 | Desktop | Bandeja, atalhos, notificações, sessão | F04-04 | IMPLEMENTED | Grok | G5 |
 | F06-01 | Resiliência | Stats WebRTC/logs/reconexão/export | F05-01 | IMPLEMENTED | Grok | G6 |
 | F06-02 | Resiliência | Keepalive do chat não derruba a API; testes Rust no CI | F13-04 | WAITING_VALIDATION | Claude | G6,G10 |
+| F06-03 | Resiliência | Reingresso automático após queda definitiva | F06-01 | WAITING_VALIDATION | Claude | G6 |
 | F07-01 | Infra | Compose/TLS/TURN/backup/restauração | F06-01 | IMPLEMENTED | Grok | G7 |
 | F07-02 | Distribuição | Instalador Windows + CI release | F07-01 | IMPLEMENTED | Grok | G7 |
 | F07-05 | Distribuição | Atualização automática assinada (ADR 0018) | F07-02 | WAITING_VALIDATION | Claude | G7,G10 |

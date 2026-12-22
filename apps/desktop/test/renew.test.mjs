@@ -57,10 +57,19 @@ test("a failed renewal returns the first 401 and runs nothing again", async () =
   assert.equal(runs, 1);
   const empty = createRenewal(async () => null);
   assert.deepEqual(await empty.call(origin, async () => expired), expired);
+});
+
+test("a renewal that fails for now is not a refusal", async () => {
   const broken = createRenewal(async () => {
-    throw new Error("network");
+    throw "request_failed";
   });
-  assert.deepEqual(await broken.call(origin, async () => expired), expired);
+  await assert.rejects(
+    broken.call(origin, async () => expired),
+    (error) => error === "request_failed",
+  );
+  const down = { status: 503, body: { error: "auth_unconfigured" } };
+  const busy = createRenewal(async () => down);
+  assert.deepEqual(await busy.call(origin, async () => expired), down);
 });
 
 test("other answers and other errors pass as they are", async () => {

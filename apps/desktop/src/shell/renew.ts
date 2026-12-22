@@ -1,4 +1,4 @@
-import type { ApiResult } from "@openmeet/shared";
+import { isTransientStatus, type ApiResult } from "@openmeet/shared";
 
 /**
  * The access token lives 15 min in the native process. A call answered 401 renews it once and runs again.
@@ -37,7 +37,10 @@ export function createRenewal(refresh: (origin: string) => Promise<ApiResult | n
     async call(origin, run) {
       const first = await attempt(run);
       if (first.status !== 401) return first;
-      const renewed = await renew(origin).catch(() => null);
+      // F06-03: only a refused renewal, or nothing stored, leaves the 401 that signs the person out. A renewal
+      // without an answer rejects, and one the instance could not serve now goes up as it is.
+      const renewed = await renew(origin);
+      if (renewed !== null && isTransientStatus(renewed.status)) return renewed;
       if (renewed?.status !== 200) return first;
       return attempt(run);
     },

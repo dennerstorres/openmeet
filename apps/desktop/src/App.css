@@ -1474,6 +1474,20 @@ a {
   color: var(--text);
 }
 
+/* Out of the flow but still in the accessibility tree: display none would drop the live region. */
+.call-return:empty {
+  position: absolute;
+}
+
+.call-return p {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 14px;
+}
+
 .sharing {
   margin: 0;
   color: var(--text-muted);
