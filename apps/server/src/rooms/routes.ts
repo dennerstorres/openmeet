@@ -818,7 +818,12 @@ export function registerRooms(app: FastifyInstance, env: AppEnv, db: MigrationCl
   // Pins, DM changes, blocks and emoji edits: each one is a numbered event in the shared replay buffer, so an
   // unthrottled toggle would push everyone else's missed events out of it.
   const changing = createAttemptGate(20, 10_000);
-  const events = db ? new ChatEvents(db) : undefined;
+  const events = db
+    ? new ChatEvents(db, undefined, (error) => {
+        const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "error";
+        app.log.error({ code }, "chat session check failed");
+      })
+    : undefined;
   // preClose: open streams would otherwise hold the shutdown until each client hangs up.
   app.addHook("preClose", async () => events?.closeAll());
 
