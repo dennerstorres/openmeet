@@ -58,6 +58,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { holdMeetingLock } from "../shell/background";
 import { CardStage, type GridCapacity } from "./Cards";
 import { LocalMuteIndicator } from "./Icons";
+import { callStatus } from "./call-status";
 import { playbackKey, readPlayback, savePlayback, storedBlurEnabled, saveBlurEnabled } from "./meeting-preferences";
 import { MenuRow, type MenuItem as ActionItem } from "./ContextMenu";
 import { Face, ImagePicker } from "./images";
@@ -159,6 +160,7 @@ const idleSnapshot: PocSnapshot = {
   stats: emptyStats(),
   reconnect: EMPTY_RECONNECT,
   microphone: false,
+  microphoneOnReturn: false,
   camera: false,
   screen: false,
   audioPlayback: true,
@@ -216,6 +218,7 @@ const ERROR_TEXT: Record<string, string> = {
   auth_unconfigured: "A instância ainda não tem banco nem segredo.",
   room_unconfigured: "A instância ainda não emite mídia.",
   connect_failed: "Não foi possível entrar na sala.",
+  microphone_not_restored: "Você voltou à chamada, mas o microfone não abriu. Ligue o microfone de novo.",
   request_failed: "A instância não respondeu.",
   instance_outdated: "A instância está desatualizada para este app. Peça ao operador para atualizar a API.",
   instance_unavailable: "A instância não confirmou os metadados.",
@@ -530,6 +533,10 @@ export function MeetingApp() {
     const kind = action === "toggle-microphone" ? "microphone" : action === "toggle-camera" ? "camera" : null;
     if (kind === null) return;
     const current = mediaRef.current;
+    if (kind === "microphone" && returning) {
+      session().setMicrophoneOnReturn(!current.microphoneOnReturn);
+      return;
+    }
     const live = state.step === "meeting" && publicationControlsEnabled(current.phase);
     if (!live) {
       setMediaError("Não há reunião ativa.");
@@ -692,11 +699,14 @@ export function MeetingApp() {
       stop?.();
     };
   }, []);
+  const callState = state.step === "meeting" ? callStatus(state.rejoin, media.phase, media.disconnectReason, state.pending) : null;
+  const returning = callState?.returning === true;
+  const holdCall = state.step === "meeting" && (publicationControlsEnabled(media.phase) || returning);
+  // F06-03: a hidden document is suspended, and the wait to come back would stop with it.
   useEffect(() => {
-    const live = state.step === "meeting" && publicationControlsEnabled(media.phase);
-    if (!live) return;
+    if (!holdCall) return;
     return holdMeetingLock();
-  }, [state.step, media.phase]);
+  }, [holdCall]);
   useEffect(() => {
     if (!isTauri()) return;
     const live = state.step === "meeting" && publicationControlsEnabled(media.phase);
@@ -705,14 +715,14 @@ export function MeetingApp() {
   useEffect(() => {
     const live = state.step === "meeting" && (media.phase === "connected" || media.phase === "reconnecting");
     if (!live) {
-      if (state.step !== "meeting" || media.phase === "idle" || media.phase === "fatal") setConnectedAt(null);
+      if (state.step !== "meeting" || media.phase === "idle" || (media.phase === "fatal" && !returning)) setConnectedAt(null);
       return;
     }
     setConnectedAt((current) => current ?? Date.now());
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [state.step, media.phase]);
+  }, [state.step, media.phase, returning]);
   useEffect(() => {
     if (state.step !== "meeting" || (media.phase !== "connected" && media.phase !== "reconnecting")) return;
     let cancelled = false;
@@ -836,11 +846,15 @@ export function MeetingApp() {
     if (inCall) sessionRef.current?.noteScreenView({ layout, fullscreen: isFullscreen, focusedScreenId });
   }, [inCall, layout, isFullscreen, focusedScreenId]);
   const activeServer = state.servers.find((server) => server.id === state.activeServerId);
+  // F06-03: while the call comes back, the button decides how the microphone returns.
+  const microphoneShown = !inCall ? micOnJoin : returning ? media.microphoneOnReturn : media.microphone;
+  const microphoneLocked = controlPending || (!controlsEnabled && !returning);
   const toggleMicrophone = () => {
-    const next = inCall ? !media.microphone : !micOnJoin;
+    const next = !microphoneShown;
     setMicOnJoin(next);
     keepMicOnJoin(next);
-    if (inCall) void runControl("microphone", () => session().setMicrophone(next));
+    if (inCall && returning) session().setMicrophoneOnReturn(next);
+    else if (inCall) void runControl("microphone", () => session().setMicrophone(next));
   };
   const toggleCamera = () => void runControl("camera", () => session().setCamera(!media.camera));
   const toggleScreen = () => void runControl("screen", () => session().setScreenShare(screenShareAction(media.screen) === "start", shareAudio, screenMode));
@@ -1460,11 +1474,13 @@ export function MeetingApp() {
         {inCall ? (
           <section className="voice-panel" aria-label="Chamada atual">
             <div className="voice-row">
-              <span className={`voice-icon${reconnectText ? " warn" : ""}`}>
+              <span className={`voice-icon${callState || reconnectText ? " warn" : ""}`}>
                 <IconSignal />
               </span>
               <div>
-                <strong className={reconnectText ? "warn" : undefined}>{reconnectText ? "Reconectando" : "Voz conectada"}</strong>
+                <strong className={callState || reconnectText ? "warn" : undefined}>
+                  {callState ? callState.title : reconnectText ? "Reconectando" : "Voz conectada"}
+                </strong>
                 <p className="origin">
                   {state.activeRoomName ?? "Reunião"} / {activeServer?.name ?? "servidor"}
                 </p>
@@ -1559,10 +1575,10 @@ export function MeetingApp() {
           </Menu>
           <span className="device-pair">
             <IconAction
-              label={(inCall ? media.microphone : micOnJoin) ? "Desligar microfone" : "Ligar microfone"}
-              danger={!(inCall ? media.microphone : micOnJoin)}
-              disabled={inCall && (!controlsEnabled || controlPending)}
-              icon={(inCall ? media.microphone : micOnJoin) ? <MicRegular /> : <MicOffRegular />}
+              label={microphoneShown ? "Desligar microfone" : "Ligar microfone"}
+              danger={!microphoneShown}
+              disabled={inCall && microphoneLocked}
+              icon={microphoneShown ? <MicRegular /> : <MicOffRegular />}
               onClick={toggleMicrophone}
             />
             <DeviceMenu
@@ -2254,7 +2270,6 @@ export function MeetingApp() {
                 {media.participants.length} na sala
                 {elapsedLabel ? ` · ${elapsedLabel}` : ""}
                 {reconnectText ? ` · ${reconnectText}` : ""}
-                {media.disconnectReason ? ` · ${media.disconnectReason}` : ""}
               </p>
               <IconAction
                 className={`call-chat-toggle${callChat ? " on" : ""}`}
@@ -2268,6 +2283,17 @@ export function MeetingApp() {
                 </Button>
               ) : null}
             </header>
+            {/* Always mounted, so a screen reader hears the text when it arrives. */}
+            <div className="call-return" role="status">
+              {callState ? <p>{callState.text}</p> : null}
+            </div>
+            {callState?.retry ? (
+              <div>
+                <Button appearance="primary" disabled={state.pending} onClick={() => void model.rejoinCall()}>
+                  Tentar de novo
+                </Button>
+              </div>
+            ) : null}
             {caption ? (
               <p className="sharing">
                 {caption}
@@ -2347,13 +2373,13 @@ export function MeetingApp() {
               <span className="ctl-pair">
                 <button
                   type="button"
-                  className={`ctl${media.microphone ? "" : " off"}`}
-                  aria-label={media.microphone ? "Desligar microfone" : "Ligar microfone"}
-                  title={media.microphone ? "Microfone ligado" : "Microfone desligado"}
-                  disabled={!controlsEnabled || controlPending}
+                  className={`ctl${microphoneShown ? "" : " off"}`}
+                  aria-label={microphoneShown ? "Desligar microfone" : "Ligar microfone"}
+                  title={microphoneShown ? "Microfone ligado" : "Microfone desligado"}
+                  disabled={microphoneLocked}
                   onClick={toggleMicrophone}
                 >
-                  {media.microphone ? <MicRegular fontSize={22} /> : <MicOffRegular fontSize={22} />}
+                  {microphoneShown ? <MicRegular fontSize={22} /> : <MicOffRegular fontSize={22} />}
                 </button>
                 <DeviceMenu
                   label="Opções de entrada"

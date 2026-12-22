@@ -1,5 +1,7 @@
 # PLAN — roadmap executável (fonte de verdade)
 
+F06-03 — Reingresso automático na chamada (achado E3, `docs/reviews/evolution-audit-2026-12-22.md`): WAITING_VALIDATION em 2026-12-22. Depois que o SDK desiste, o cliente pede outro `join` e reconecta, em até 8 tentativas com espera de 1 a 30 s. Só para queda de rede ou do servidor. Testes automáticos passam; falta o M07 com rede real (`docs/TEST_MATRIX.md`), no `.exe` e na web, e revisão independente. Branch `task/F06-03-reingresso-automatico`.
+
 F07-20 — Release 0.2.27: WAITING_VALIDATION em 2026-12-21. Commit `f4c704f` integrado por fast-forward, main e tag anotada `v0.2.27` enviadas atomicamente. CI da tag 50840145044 PASS; workflow 50840144978 PASS (Windows 6m43s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.27. Quatro assets baixados e conferidos, instalador de 8.405.340 bytes, SHA-256 `285882985b2a478e7d5f79fea12f94e2ab03dbc498c74874ea145c83acdaced3` compatível com SHA256SUMS e digest do GitHub; latest.json declara a versão e URL corretas, assinatura igual à do .sig. Testes de release 6/6 PASS no Windows. Instalação e chamada real pendentes, WAITING_VALIDATION.
 
 F04-14 — Preferências da reunião: WAITING_VALIDATION em 2026-12-21. Ícone de silêncio local nos cards e ocupantes; mute e volume lembrados por conta, instância e participante; ativação do desfoque salva neste aparelho. Desktop 52/52 e mídia 103/103, typecheck, ESLint e builds Vite desktop/web nos testes PASS. Falta confirmar a aparência, o áudio e o efeito com câmera real no .exe/web e revisão independente. Branch `codex/F04-14-preferencias-reuniao`.
@@ -107,6 +109,7 @@ F09-08 — Presença dos membros do servidor: WAITING_VALIDATION. Implementada e
 | F04-14 | Reuniões | Preferências de áudio individual e blur | F04-02 | WAITING_VALIDATION | Codex | G4,G9,G12 |
 | F05-01 | Desktop | Bandeja, atalhos, notificações, sessão | F04-04 | IMPLEMENTED | Grok | G5 |
 | F06-01 | Resiliência | Stats WebRTC/logs/reconexão/export | F05-01 | IMPLEMENTED | Grok | G6 |
+| F06-03 | Resiliência | Reingresso automático após queda definitiva | F06-01 | WAITING_VALIDATION | Claude | G6 |
 | F07-01 | Infra | Compose/TLS/TURN/backup/restauração | F06-01 | IMPLEMENTED | Grok | G7 |
 | F07-02 | Distribuição | Instalador Windows + CI release | F07-01 | IMPLEMENTED | Grok | G7 |
 | F07-05 | Distribuição | Atualização automática assinada (ADR 0018) | F07-02 | WAITING_VALIDATION | Claude | G7,G10 |

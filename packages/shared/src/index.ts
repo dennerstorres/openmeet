@@ -117,5 +117,5 @@ export type {
   ServerPresenceView,
   ServerSummary,
 } from "./instance.js";
-export type { AccountInput, ApiResult, InstanceApi, MeetingMedia, SessionBroker, SessionVault, ShellSnapshot } from "./meeting.js";
+export type { AccountInput, ApiResult, InstanceApi, MeetingMedia, RejoinView, SessionBroker, SessionVault, ShellSnapshot } from "./meeting.js";
 export type { PocErrorCode, PocJoinResponse } from "./poc.js";

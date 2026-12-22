@@ -38,7 +38,7 @@ import { VideoBackground, type VideoBackgroundOptions } from "./video-background
 import { browserLabel, readBrowserMedia, type BrowserMedia } from "./browser.js";
 import { buildDiagnosticExport, dropOpenReconnect, pushReconnect, summarizeReconnect, type ReconnectMark, type ReconnectSummary } from "./report.js";
 import { screenAudioState, type ScreenAudioState } from "./layout.js";
-import { classifyDisconnect, nextPhase, type ConnectionPhase } from "./phase.js";
+import { classifyDisconnect, dropKind, nextPhase, type ConnectionPhase, type DropKind } from "./phase.js";
 import {
   collectTrackReports,
   emptyStats,
@@ -120,6 +120,8 @@ export interface PocSnapshot {
   stats: RtcSnapshot;
   reconnect: ReconnectSummary;
   microphone: boolean;
+  /** F06-03: whether the microphone opens when a dropped call comes back. */
+  microphoneOnReturn: boolean;
   camera: boolean;
   screen: boolean;
   /** PC audio of the local share: not asked, published, or asked and absent. */
@@ -188,6 +190,9 @@ export class LiveKitPocSession {
   private phase: ConnectionPhase = "idle";
   private disconnectReason: string | null = null;
   private explicitLeave = false;
+  /** F06-03: what the person chose. The SDK clears the local tracks before it says the call dropped. */
+  private microphoneWanted = false;
+  private dropListener: ((kind: DropKind) => void) | null = null;
   private devices: DeviceOption[] = [];
   private found: AudioDevice[] = [];
   /** Output the user picked; the one in use may be its stereo sibling. */
@@ -272,6 +277,10 @@ export class LiveKitPocSession {
       this.stopScreenTrace();
       const explicitLeave = this.explicitLeave;
       const outcome = classifyDisconnect(reason, explicitLeave);
+      // A connection that never completed rejects its own connect() instead.
+      const live = this.phase === "connected" || this.phase === "reconnecting";
+      const drop = outcome.event === "fatal" && live ? dropKind(reason) : null;
+      if (outcome.event === "left" || drop === "final") this.microphoneWanted = false;
       this.explicitLeave = false;
       this.marks = explicitLeave ? dropOpenReconnect(this.marks) : pushReconnect(this.marks, "fatal", Date.now());
       this.phase = nextPhase(this.phase, outcome.event);
@@ -287,6 +296,7 @@ export class LiveKitPocSession {
       this.soundOpenedMic = false;
       void this.inputGain.setEffect("off").catch(() => undefined);
       this.note("info", `disconnected: ${outcome.reason}`);
+      if (drop !== null) this.dropListener?.(drop);
     });
     this.room.on(RoomEvent.MediaDevicesError, (error: Error) => {
       this.note("error", describeMediaError(error));
@@ -384,6 +394,7 @@ export class LiveKitPocSession {
       stats: this.stats,
       reconnect: summarizeReconnect(this.marks),
       microphone: local.isMicrophoneEnabled,
+      microphoneOnReturn: this.microphoneWanted,
       camera: local.isCameraEnabled,
       screen: local.isScreenShareEnabled,
       screenAudio: screenAudioState(local.isScreenShareEnabled, this.screenAudioRequested, this.screenAudioPublication() !== undefined),
@@ -448,7 +459,27 @@ export class LiveKitPocSession {
 
   async disconnect(): Promise<void> {
     this.explicitLeave = true;
+    this.microphoneWanted = false;
     await this.room.disconnect(true);
+  }
+
+  /** F06-03: told once when a live call ends without the person leaving. */
+  setDropListener(listener: (kind: DropKind) => void): void {
+    this.dropListener = listener;
+  }
+
+  /** Mutes or opens the microphone of a call that is still coming back. */
+  setMicrophoneOnReturn(enabled: boolean): void {
+    this.microphoneWanted = enabled;
+    this.emit();
+  }
+
+  /** Reopens the microphone only if it was open. Camera and screen wait for the person. */
+  async restoreMicrophone(): Promise<void> {
+    if (!this.microphoneWanted) return;
+    await this.setMicrophone(true);
+    // Muted while it was opening: the last choice wins.
+    if (!this.snapshot().microphoneOnReturn) await this.setMicrophone(false);
   }
 
   async startRemoteAudio(): Promise<void> {
@@ -458,6 +489,7 @@ export class LiveKitPocSession {
   }
 
   async setMicrophone(enabled: boolean): Promise<void> {
+    this.microphoneWanted = enabled;
     // A choice made while a sound holds the microphone open wins over the automatic close.
     if (this.soundOpenedMic) {
       this.soundOpenedMic = false;
@@ -487,7 +519,11 @@ export class LiveKitPocSession {
         }
         await local.setMicrophoneEnabled(enabled);
       }
-    }, "microphone");
+    }, "microphone").catch((error: unknown) => {
+      // Cut short by another drop, it is still wanted on the next return.
+      if (this.phase === "connected") this.microphoneWanted = false;
+      throw error;
+    });
     if (await this.dropIfLeft(Track.Source.Microphone)) return;
     await this.refreshDevices();
     await this.alignOutput();

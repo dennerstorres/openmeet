@@ -1,4 +1,4 @@
-import { LiveKitPocSession } from "@openmeet/media";
+import { LiveKitPocSession, type DropKind } from "@openmeet/media";
 import { prepareInstanceRequest, type InstanceApi, type MeetingMedia } from "@openmeet/shared";
 
 export function createFetchApi(fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): InstanceApi {
@@ -35,8 +35,19 @@ export function createLiveKitMedia(session: () => LiveKitPocSession): MeetingMed
     );
     return next;
   };
+  let dropped: ((kind: DropKind) => void) | null = null;
   return {
-    connect: (url, token) => enqueue(() => session().connect(url, token)),
+    connect: (url, token) =>
+      enqueue(() => {
+        // The session is created on first use, so the listener waits for the first call.
+        const current = session();
+        if (dropped !== null) current.setDropListener(dropped);
+        return current.connect(url, token);
+      }),
+    onDrop: (listener) => {
+      dropped = listener;
+    },
+    restoreMicrophone: () => session().restoreMicrophone(),
     disconnect: () =>
       enqueue(async () => {
         try {

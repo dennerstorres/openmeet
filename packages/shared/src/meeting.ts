@@ -52,6 +52,20 @@ export interface InstanceApi {
 export interface MeetingMedia {
   connect(url: string, token: string): Promise<void>;
   disconnect(): Promise<void>;
+  /**
+   * F06-03: a live call ended without the person leaving. "lost" is the network or the server and may come
+   * back; "final" is a removal, a closed room or the same account on another device.
+   */
+  onDrop?(listener: (kind: "lost" | "final") => void): void;
+  /** Reopens the microphone after a return, only if it was open. */
+  restoreMicrophone?(): Promise<void>;
+}
+
+/** F06-03: a dropped call on its way back. "failed" ran out of attempts; "refused" was denied by the instance. */
+export interface RejoinView {
+  status: "waiting" | "joining" | "failed" | "refused";
+  attempt: number;
+  limit: number;
 }
 
 /**
@@ -103,6 +117,8 @@ export interface ShellSnapshot {
   activeRoomId: string | null;
   activeRoomName: string | null;
   activeServerId: string | null;
+  /** The active call dropped and this is its way back, or null. */
+  rejoin: RejoinView | null;
   /** An invite waiting for the person to confirm. The code itself is never in the snapshot. */
   inviteOffer: { host: string; sameInstance: boolean } | null;
   /** Host of a confirmed invite that is accepted right after login. */
@@ -119,6 +135,16 @@ export interface ShellSnapshot {
 
 const INVITE_MINUTES = 1440;
 const GOOGLE_POLL_MS = 2000;
+
+/** F06-03: wait before each attempt. The SDK gave up already; together they outlast a cut of a minute. */
+const REJOIN_WAITS_MS = [1000, 2000, 5000, 10_000, 15_000, 20_000, 30_000, 30_000] as const;
+/** A call that holds this long gets all the attempts back; one that drops sooner keeps counting. */
+const REJOIN_STABLE_MS = 60_000;
+
+/** Worth another attempt: the instance is down, slow or busy. Anything else is its answer. */
+function isTransient(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -202,6 +228,10 @@ export class MeetingModel {
   private selectedServerId: string | null = null;
   private rooms: RoomSummary[] = [];
   private activeRoom: { id: string; name: string; serverId: string } | null = null;
+  private rejoin: RejoinView | null = null;
+  private rejoinAttempts = 0;
+  /** Bumped on every drop and every cancel; `generation` moves with unrelated work and would cancel the wait. */
+  private rejoinEpoch = 0;
   private inviteOffer: { origin: string; code: string } | null = null;
   private pendingInvite: { origin: string; code: string } | null = null;
   private createdInvite: string | null = null;
@@ -222,6 +252,7 @@ export class MeetingModel {
     private readonly shareLink: (origin: string, code: string) => string = inviteLink,
   ) {
     this.broker = isBroker(store) ? store : vaultSessionBroker(api, store);
+    this.media.onDrop?.((kind) => this.callDropped(kind));
   }
 
   snapshot(): ShellSnapshot {
@@ -245,6 +276,7 @@ export class MeetingModel {
       activeRoomId: this.activeRoom?.id ?? null,
       activeRoomName: this.activeRoom?.name ?? null,
       activeServerId: this.activeRoom?.serverId ?? null,
+      rejoin: this.rejoin === null ? null : { ...this.rejoin },
       inviteOffer: this.inviteOffer === null ? null : { host: inviteHost(this.inviteOffer.origin), sameInstance: this.inviteOffer.origin === this.origin },
       inviteWaiting: this.pendingInvite === null ? null : inviteHost(this.pendingInvite.origin),
       createdInvite: this.createdInvite,
@@ -976,6 +1008,10 @@ export class MeetingModel {
         this.error = "invalid_body";
         return;
       }
+      const dropped = this.rejoin !== null;
+      this.cancelRejoin();
+      // The dropped call stays on screen until the new one connects. If that fails, the way back is manual.
+      if (dropped) this.rejoin = { status: "failed", attempt: 0, limit: REJOIN_WAITS_MS.length };
       await this.media.disconnect();
       if (generation !== this.generation) return;
       const result = await this.api.request(origin, "POST", `/api/v1/rooms/${roomId}/join`, invite.length === 0 ? {} : { code: invite }, accessToken);
@@ -997,6 +1033,7 @@ export class MeetingModel {
         await this.media.disconnect();
         return;
       }
+      this.cancelRejoin();
       this.activeRoom = { id: room.id, name: room.name, serverId };
       this.step = "meeting";
     });
@@ -1018,8 +1055,105 @@ export class MeetingModel {
     });
   }
 
+  /** The person asks for the call back after the attempts ran out. */
+  async rejoinCall(): Promise<void> {
+    if (this.rejoin?.status !== "failed" || this.pending) return;
+    this.rejoinAttempts = 0;
+    this.error = null;
+    await this.runRejoin(true);
+  }
+
+  private callDropped(kind: "lost" | "final"): void {
+    if (this.step !== "meeting" || this.activeRoom === null) return;
+    if (kind === "lost") {
+      void this.runRejoin(false);
+      return;
+    }
+    this.cancelRejoin();
+    this.publish();
+  }
+
+  private cancelRejoin(): void {
+    this.rejoinEpoch += 1;
+    this.rejoinAttempts = 0;
+    this.rejoin = null;
+  }
+
+  private async runRejoin(now: boolean): Promise<void> {
+    const epoch = ++this.rejoinEpoch;
+    const limit = REJOIN_WAITS_MS.length;
+    let skipWait = now;
+    for (;;) {
+      const wait = REJOIN_WAITS_MS[this.rejoinAttempts];
+      if (wait === undefined) {
+        this.rejoin = { status: "failed", attempt: this.rejoinAttempts, limit };
+        this.publish();
+        return;
+      }
+      this.rejoinAttempts += 1;
+      const attempt = this.rejoinAttempts;
+      if (!skipWait) {
+        this.rejoin = { status: "waiting", attempt, limit };
+        this.publish();
+        await this.wait(wait);
+        if (epoch !== this.rejoinEpoch) return;
+      }
+      skipWait = false;
+      this.rejoin = { status: "joining", attempt, limit };
+      this.publish();
+      const outcome = await this.tryRejoin(epoch).catch(() => "retry" as const);
+      // A cancel queues its own disconnect behind a connect still on its way, so nothing is left to close here.
+      if (epoch !== this.rejoinEpoch) return;
+      if (outcome === "retry") continue;
+      if (outcome === "joined") {
+        await this.settleRejoin(epoch);
+        return;
+      }
+      this.rejoin = { status: "refused", attempt, limit };
+      this.publish();
+      return;
+    }
+  }
+
+  private async tryRejoin(epoch: number): Promise<"joined" | "refused" | "retry"> {
+    const origin = this.origin;
+    const accessToken = this.accessToken;
+    const room = this.activeRoom;
+    if (origin === null || accessToken === null || room === null) return "refused";
+    const result = await this.api.request(origin, "POST", `/api/v1/rooms/${room.id}/join`, {}, accessToken);
+    if (epoch !== this.rejoinEpoch) return "retry";
+    if (result.status !== 200) {
+      if (isTransient(result.status)) return "retry";
+      if (await this.dropIfUnauthorized(this.generation, result.body)) {
+        this.publish();
+        return "refused";
+      }
+      this.error = readErrorCode(result.body);
+      return "refused";
+    }
+    const join = parseRoomJoin(result.body);
+    await this.media.connect(join.url, join.token);
+    return "joined";
+  }
+
+  private async settleRejoin(epoch: number): Promise<void> {
+    void this.wait(REJOIN_STABLE_MS).then(() => {
+      if (epoch === this.rejoinEpoch) this.rejoinAttempts = 0;
+    });
+    // It is still "joining" while the microphone opens, so the button keeps choosing how it returns.
+    const restored = await Promise.resolve(this.media.restoreMicrophone?.()).then(
+      () => true,
+      () => false,
+    );
+    if (epoch !== this.rejoinEpoch) return;
+    if (!restored) this.error = "microphone_not_restored";
+    this.rejoin = null;
+    this.publish();
+  }
+
   leaveRoom(): void {
     this.generation += 1;
+    this.cancelRejoin();
     this.pending = false;
     this.activeRoom = null;
     this.error = null;
@@ -1163,6 +1297,7 @@ export class MeetingModel {
   }
 
   private async endSession(): Promise<void> {
+    this.cancelRejoin();
     await this.media.disconnect();
     const origin = this.origin;
     const signedIn = this.accessToken !== null;

@@ -23,6 +23,7 @@ const idleSnapshot: PocSnapshot = {
   stats: emptyStats(),
   reconnect: EMPTY_RECONNECT,
   microphone: false,
+  microphoneOnReturn: false,
   audioPlayback: true,
   speakers: [],
   screenAudio: "off",
