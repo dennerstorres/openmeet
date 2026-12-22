@@ -45,6 +45,7 @@ export class ChatEvents {
   constructor(
     private readonly db: MigrationClient,
     private readonly keepaliveMs = KEEPALIVE_MS,
+    private readonly onCheckFailed: (error: unknown) => void = () => undefined,
   ) {}
 
   full(userId: string): boolean {
@@ -164,17 +165,32 @@ export class ChatEvents {
   }
 
   // Each tick also checks the session behind every stream: a revoked, expired or disabled one is closed.
+  // Runs from a timer, so a rejection here would end the process. While the database is down the streams stay
+  // open and the check waits for the next tick; the rest of this tick skips it instead of piling up timeouts.
   async tick(): Promise<void> {
+    let checking = true;
     for (const stream of [...this.streams]) {
-      const alive = await this.db.query(
-        `select 1
-         from refresh_sessions s
-         join users u on u.id = s.user_id and u.disabled_at is null
-         where s.id = $1 and s.user_id = $2 and s.revoked_at is null and s.expires_at > now()`,
-        [stream.sessionId, stream.userId],
-      );
-      if (alive.rows[0] === undefined) this.close(stream);
-      else stream.sink.write(": keepalive\n\n");
+      if (checking) {
+        try {
+          if (!(await this.sessionAlive(stream))) this.close(stream);
+        } catch (error) {
+          checking = false;
+          this.onCheckFailed(error);
+        }
+      }
+      // The client may have hung up during the check.
+      if (this.streams.has(stream)) stream.sink.write(": keepalive\n\n");
     }
+  }
+
+  private async sessionAlive(stream: Stream): Promise<boolean> {
+    const alive = await this.db.query(
+      `select 1
+       from refresh_sessions s
+       join users u on u.id = s.user_id and u.disabled_at is null
+       where s.id = $1 and s.user_id = $2 and s.revoked_at is null and s.expires_at > now()`,
+      [stream.sessionId, stream.userId],
+    );
+    return alive.rows[0] !== undefined;
   }
 }
