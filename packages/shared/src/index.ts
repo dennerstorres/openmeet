@@ -101,7 +101,7 @@ export type { OwnSound, SoundInfo, SoundSummary } from "./sound.js";
 export { parseAccounts, type AccountDevice, type InstanceAccount } from "./accounts.js";
 export { instanceLink, inviteFromFragment, inviteLink, invitePageLink, isInviteCode, parseInstanceLink, parseInvite } from "./invite.js";
 export type { InviteLink } from "./invite.js";
-export { MeetingModel, MemorySessionVault, vaultSessionBroker } from "./meeting.js";
+export { isTransientStatus, MeetingModel, MemorySessionVault, vaultSessionBroker } from "./meeting.js";
 export { PocInputError, parseApiBase, parseIdentity, parseJoinResponse, parsePastedJoin, parseRoomName, parseSignalUrl } from "./poc.js";
 export type {
   AccountSession,

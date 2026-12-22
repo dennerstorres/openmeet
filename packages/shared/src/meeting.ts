@@ -142,7 +142,7 @@ const REJOIN_WAITS_MS = [1000, 2000, 5000, 10_000, 15_000, 20_000, 30_000, 30_00
 const REJOIN_STABLE_MS = 60_000;
 
 /** Worth another attempt: the instance is down, slow or busy. Anything else is its answer. */
-function isTransient(status: number): boolean {
+export function isTransientStatus(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
@@ -1123,7 +1123,7 @@ export class MeetingModel {
     const result = await this.api.request(origin, "POST", `/api/v1/rooms/${room.id}/join`, {}, accessToken);
     if (epoch !== this.rejoinEpoch) return "retry";
     if (result.status !== 200) {
-      if (isTransient(result.status)) return "retry";
+      if (isTransientStatus(result.status)) return "retry";
       if (await this.dropIfUnauthorized(this.generation, result.body)) {
         this.publish();
         return "refused";

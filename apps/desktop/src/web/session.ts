@@ -1,4 +1,4 @@
-import { prepareInstanceRequest, type ApiResult, type InstanceApi, type SessionBroker } from "@openmeet/shared";
+import { isTransientStatus, prepareInstanceRequest, type ApiResult, type InstanceApi, type SessionBroker } from "@openmeet/shared";
 
 // ADR 0014: in the browser the session lives in HttpOnly cookies set by the instance. The page holds this
 // marker where the .exe page holds the native one; it is never sent anywhere.
@@ -65,6 +65,8 @@ export function createWebSession(fetchImpl: typeof fetch = globalThis.fetch.bind
       // The access cookie lives 15 min. One silent refresh, then the same call once more.
       if (result.status !== 401 || accessToken === null || path.startsWith("/api/v1/auth/")) return result;
       const renewed = await refresh(origin);
+      // F06-03: the 401 signs the person out, so it stays only when the refresh was refused.
+      if (isTransientStatus(renewed.status)) return renewed;
       if (renewed.status !== 200) return result;
       return call(origin, method, path, body);
     },
