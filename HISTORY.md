@@ -1,5 +1,9 @@
 # HISTORY — registro cronológico
 
+### 2026-12-22 — F06-02, keepalive do chat e testes Rust no CI — Claude
+Branch `task/F06-02-keepalive-e-testes-rust`, em PR para a `main`. Aprovado pelo usuário a partir de `docs/reviews/evolution-audit-2026-12-22.md` (E1 e E2). Antes, uma falha do banco durante o keepalive do SSE rejeitava dentro do timer e encerrava a API. Agora `ChatEvents.tick` mantém os streams abertos, registra a falha uma vez por ciclo, só com o código, e volta a conferir as sessões no ciclo seguinte; também não escreve em stream fechado durante a conferência. Consequência aceita: com o banco fora, uma sessão revogada mantém o stream até a primeira conferência que funcionar. CI: job `native` com `cargo test --locked --lib`, toolchain 1.98.1 e cache.
+Windows 11, Node 24.18.0: os dois testes novos falhavam antes da correção e passam depois; servidor 130/130; Rust 37/37; typecheck, lint e formatação PASS. Pendências: primeira execução do job `native` no GitHub, prova com o Postgres real parado e revisão independente. Próxima iniciativa sugerida: reingresso automático na chamada (E3).
+
 ### 2026-12-21 — F07-20, publicação da release 0.2.27 — Codex
 Commit `f4c704f` integrado por fast-forward, main e tag anotada `v0.2.27` enviadas atomicamente. CI da tag 50840145044 PASS; workflow 50840144978 PASS (Windows 6m43s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.27. Quatro assets baixados e conferidos, instalador de 8.405.340 bytes, SHA-256 `285882985b2a478e7d5f79fea12f94e2ab03dbc498c74874ea145c83acdaced3` compatível com SHA256SUMS e digest do GitHub; latest.json declara a versão e URL corretas, assinatura igual à do .sig. Testes de release 6/6 PASS no Windows. Instalação e chamada real pendentes, WAITING_VALIDATION.
 

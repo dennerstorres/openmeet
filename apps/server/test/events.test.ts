@@ -328,3 +328,54 @@ test("the keepalive tick closes streams whose session was revoked", async () => 
     await w.app.close();
   }
 });
+
+/** A database the test can take down, where every session named "revoked" is dead. */
+function flakyDatabase(): { db: MigrationClient; down: boolean; during?: () => void } {
+  const world: { db: MigrationClient; down: boolean; during?: () => void } = {
+    down: false,
+    db: {
+      exec: async () => undefined,
+      query: async (_statement, params) => {
+        world.during?.();
+        if (world.down) throw new Error("database down");
+        return { rows: params?.[0] === "revoked" ? [] : [{ ok: 1 }] };
+      },
+      transaction: async () => Promise.reject(new Error("unused")),
+    },
+  };
+  return world;
+}
+
+test("a database failure during the keepalive keeps the streams, and the next tick still cuts a revoked session", async () => {
+  const world = flakyDatabase();
+  const failures: unknown[] = [];
+  const events = new ChatEvents(world.db, 60_000, (error) => failures.push(error));
+  const alive: string[] = [];
+  const revoked: string[] = [];
+  let ended = false;
+  events.open("u1", "alive", { write: (chunk) => void alive.push(chunk), end: () => undefined }, undefined);
+  events.open("u2", "revoked", { write: (chunk) => void revoked.push(chunk), end: () => void (ended = true) }, undefined);
+
+  world.down = true;
+  await events.tick();
+  assert.equal(events.size, 2);
+  assert.equal(failures.length, 1, "one report per tick, not one per stream");
+  assert.equal(alive.at(-1), ": keepalive\n\n");
+  assert.equal(revoked.at(-1), ": keepalive\n\n");
+
+  world.down = false;
+  await events.tick();
+  assert.equal(events.size, 1);
+  assert.equal(ended, true);
+  events.closeAll();
+});
+
+test("a stream that closes while its session is checked is not written to again", async () => {
+  const world = flakyDatabase();
+  const events = new ChatEvents(world.db, 60_000);
+  const chunks: string[] = [];
+  const close = events.open("u1", "alive", { write: (chunk) => void chunks.push(chunk), end: () => undefined }, undefined);
+  world.during = () => close?.();
+  await events.tick();
+  assert.equal(chunks.includes(": keepalive\n\n"), false);
+});
