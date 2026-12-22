@@ -15,6 +15,12 @@ F06-03 (2026-12-22): quando o SDK desiste de reconectar, o `MeetingModel` tenta 
 - **Microfone:** volta como estava; mudo nem chega a abrir. Durante a espera, o botão decide como ele volta. Câmera, tela, rádio e efeito de voz voltam desligados.
 - **Limite conhecido:** se a conta entrar por outro aparelho enquanto este está sem rede, este não fica sabendo; ao voltar, derruba o outro uma vez. O outro recebe `DUPLICATE_IDENTITY` e para, então não há ciclo. Uma expulsão feita enquanto a pessoa está sem rede também pode não chegar a ela.
 
+F06-04 (2026-12-22): menos bytes na primeira entrada e menos chamadas ao SFU.
+- **Compressão:** `web-client.ts` comprime HTML, JS, CSS, SVG, JSON, manifesto, texto e Wasm com gzip na carga (cerca de 1 s a mais na partida) e guarda as duas versões em memória. Imagens, fontes e o modelo do desfoque saem como estão. Respostas da API, página de convite e SSE não passam por esse código.
+- **Presença:** `rooms/occupant-cache.ts` guarda a resposta por sala por 1,5 s e divide a consulta em andamento. Falha não fica guardada e segue como 503 `presence_unavailable`. Corte, expulsão e encerramento não usam `occupants`: falam direto com o LiveKit.
+- **Limite conhecido:** quem entra ou sai pode aparecer na lista até 1,5 s mais tarde, além dos 5 s da consulta do cliente. O cache é por processo, como o resto da presença (ADR 0017).
+- **Falta provar em produção:** (1) `content-encoding: gzip`, `vary` com `Accept-Encoding` e menos de 500 KB no JS, medidos no domínio público, atrás do proxy real; (2) chat chegando na hora pelo SSE, na web e no `.exe`; (3) desfoque de fundo abrindo com o Wasm comprimido; (4) presença correta com duas pessoas ou mais, e uma chamada ao LiveKit por sala a cada intervalo.
+
 ## Critério de saída
 Diagnóstico sanitizado e medições de reconexão. A08 segue `NOT_RUN`.
 

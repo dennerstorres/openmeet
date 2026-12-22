@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { build } from "vite";
 import { COOKIE_MARKER, createWebSession } from "../src/web/session.ts";
 
@@ -68,6 +69,11 @@ test("the web build emits the PWA manifest and icons; the desktop build does not
         for (const icon of manifest.icons) assert.ok(files.includes(icon.src.slice(1)), icon.src);
         assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable"));
         assert.match(html, /<link rel="manifest" href="\/manifest.webmanifest">/);
+        // F06-04: the instance serves these gzipped. The first visit downloads them all.
+        const scripts = files.filter((file) => /^assets\/.*\.js$/.test(file));
+        let transferred = 0;
+        for (const file of scripts) transferred += gzipSync(await readFile(path.join(outDir, file)), { level: 9 }).length;
+        assert.ok(transferred > 0 && transferred < 500_000, `gzipped JS: ${transferred} bytes`);
         const sw = await readFile(path.join(outDir, "sw.js"), "utf8");
         assert.doesNotMatch(sw, /__OPENMEET_BUILD__/);
         assert.match(sw, /const BUILD = "[0-9a-f]{16}"/);

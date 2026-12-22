@@ -1,6 +1,8 @@
 # PLAN — roadmap executável (fonte de verdade)
 
-Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02) e a 3 (F06-03). As demais aguardam aprovação.
+Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02), a 3 (F06-03) e a 4 (F06-04). As demais aguardam aprovação.
+
+F06-04 — Compressão do cliente web e cache curto da presença (achados E6 e E7, `docs/reviews/evolution-audit-2026-12-22.md`): WAITING_VALIDATION em 2026-12-22. A API comprime os arquivos do cliente uma vez na carga e negocia por `Accept-Encoding`; o JS do build cai de 1.604.155 para 437.561 bytes. A presença faz uma consulta ao SFU por sala a cada 1,5 s, com o acesso conferido em todo pedido. Testes automáticos passam; falta conferir em produção, depois do deploy, o roteiro de `plans/phase-06-resilience.md`, e revisão independente. Branch `claude/f06-04-compressao-e-presenca-b2d3a3`.
 
 F06-03 — Reingresso automático na chamada (achado E3, `docs/reviews/evolution-audit-2026-12-22.md`): WAITING_VALIDATION em 2026-12-22. Depois que o SDK desiste, o cliente pede outro `join` e reconecta, em até 8 tentativas com espera de 1 a 30 s. Só para queda de rede ou do servidor. Testes automáticos passam; falta o M07 com rede real (`docs/TEST_MATRIX.md`), no `.exe` e na web, e revisão independente. Branch `task/F06-03-reingresso-automatico`.
 
@@ -115,6 +117,7 @@ F09-08 — Presença dos membros do servidor: WAITING_VALIDATION. Implementada e
 | F06-01 | Resiliência | Stats WebRTC/logs/reconexão/export | F05-01 | IMPLEMENTED | Grok | G6 |
 | F06-02 | Resiliência | Keepalive do chat não derruba a API; testes Rust no CI | F13-04 | WAITING_VALIDATION | Claude | G6,G10 |
 | F06-03 | Resiliência | Reingresso automático após queda definitiva | F06-01 | WAITING_VALIDATION | Claude | G6 |
+| F06-04 | Resiliência | Compressão do cliente web e cache curto da presença | F06-01 | WAITING_VALIDATION | Claude | G6 |
 | F07-01 | Infra | Compose/TLS/TURN/backup/restauração | F06-01 | IMPLEMENTED | Grok | G7 |
 | F07-02 | Distribuição | Instalador Windows + CI release | F07-01 | IMPLEMENTED | Grok | G7 |
 | F07-05 | Distribuição | Atualização automática assinada (ADR 0018) | F07-02 | WAITING_VALIDATION | Claude | G7,G10 |

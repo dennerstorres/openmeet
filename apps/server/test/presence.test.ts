@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { ServerError } from "livekit-server-sdk";
 import { buildApp } from "../src/app.js";
 import { applyMigrations, type MigrationClient } from "../src/db/migrate.js";
+import { OCCUPANTS_TTL_MS, OccupantCache } from "../src/rooms/occupant-cache.js";
 import { roomMedia, type RoomMedia } from "../src/rooms/media.js";
 import { PlatformPresence } from "../src/rooms/platform-presence.js";
 import { listServerPresence, setServerPresenceMode, setServerPresencePolicy } from "../src/rooms/service.js";
@@ -46,11 +47,14 @@ test("presence lists who is in each open room, once, with the name from the data
   const db = pgliteClient(pg);
   await applyMigrations(db);
   const inRoom = new Map<string, string[]>();
+  const asked: string[] = [];
   let failing = false;
   const media: RoomMedia = {
     disconnect: async () => {},
     closeRoom: async () => {},
     occupants: async (room) => {
+      asked.push(room);
+      await new Promise((resolve) => setTimeout(resolve, 20));
       if (failing) throw new Error("sfu down");
       return inRoom.get(room) ?? [];
     },
@@ -109,11 +113,33 @@ test("presence lists who is in each open room, once, with the name from the data
     const anonymous = await app.inject({ method: "GET", url: `/api/v1/servers/${serverId}/presence` });
     assert.equal(anonymous.statusCode, 401);
 
+    // F06-04: clients polling together share one SFU query per open room, and the ended room is never asked.
+    const url = `/api/v1/servers/${serverId}/presence`;
+    const expire = () => new Promise((resolve) => setTimeout(resolve, OCCUPANTS_TTL_MS + 50));
+    await expire();
+    asked.length = 0;
+    const together = await Promise.all(Array.from({ length: 20 }, () => app.inject({ method: "GET", url, headers: auth(adminToken) })));
+    for (const response of together) assert.deepEqual(response.json(), listed.json());
+    assert.deepEqual([...asked].sort(), [geral, jogos].sort());
+
+    // Access is checked on every request, before the warm cache.
+    assert.equal((await app.inject({ method: "GET", url, headers: auth(outsiderToken) })).statusCode, 404);
+    const outsiderId = String((await db.query("select id from users where username = 'outsider'")).rows[0]?.id);
+    await db.query("insert into server_members (server_id, user_id, role) values ($1, $2, 'participant')", [serverId, outsiderId]);
+    assert.equal((await app.inject({ method: "GET", url, headers: auth(outsiderToken) })).statusCode, 200);
+    await db.query("update server_members set removed_at = now() where server_id = $1 and user_id = $2", [serverId, outsiderId]);
+    assert.equal((await app.inject({ method: "GET", url, headers: auth(outsiderToken) })).statusCode, 404);
+    assert.equal(asked.length, 2);
+
+    await expire();
     failing = true;
     const down = await app.inject({ method: "GET", url: `/api/v1/servers/${serverId}/presence`, headers: auth(adminToken) });
     assert.equal(down.statusCode, 503);
     assert.equal(down.json().error, "presence_unavailable");
     assert.equal(down.body.includes("sfu down"), false);
+    failing = false;
+    const back = await app.inject({ method: "GET", url, headers: auth(adminToken) });
+    assert.equal(back.statusCode, 200);
     const unconfigured = await blind.inject({ method: "GET", url: `/api/v1/servers/${serverId}/presence`, headers: auth(adminToken) });
     assert.equal(unconfigured.statusCode, 503);
 
@@ -124,6 +150,60 @@ test("presence lists who is in each open room, once, with the name from the data
     await blind.close();
     await pg.close();
   }
+});
+
+test("the occupant cache shares the query in flight, expires, and forgets old rooms", async () => {
+  let now = 0;
+  const asked: string[] = [];
+  const answers: ((people: string[]) => void)[] = [];
+  const cache = new OccupantCache(
+    (room) => {
+      asked.push(room);
+      return new Promise((resolve) => answers.push(resolve));
+    },
+    1_500,
+    () => now,
+  );
+  const first = cache.read("a");
+  // A slow SFU does not get a second question while the first is open.
+  now = 5_000;
+  const second = cache.read("a");
+  assert.equal(asked.length, 1);
+  answers.shift()?.(["ana"]);
+  assert.deepEqual(await Promise.all([first, second]), [["ana"], ["ana"]]);
+  now += 1_499;
+  assert.deepEqual(await cache.read("a"), ["ana"]);
+  assert.equal(asked.length, 1);
+  now += 1;
+  const fresh = cache.read("a");
+  assert.equal(asked.length, 2);
+  answers.shift()?.([]);
+  assert.deepEqual(await fresh, []);
+
+  for (let index = 0; index < 50; index += 1) {
+    now += 1_500;
+    const read = cache.read(`room-${index}`);
+    answers.shift()?.([]);
+    await read;
+  }
+  assert.equal(cache.size, 1);
+});
+
+test("the occupant cache does not keep a failure", async () => {
+  let calls = 0;
+  const cache = new OccupantCache(async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("sfu down");
+    return ["ana"];
+  });
+  const failed = await Promise.allSettled([cache.read("a"), cache.read("a")]);
+  assert.deepEqual(
+    failed.map((result) => result.status),
+    ["rejected", "rejected"],
+  );
+  assert.equal(calls, 1);
+  assert.equal(cache.size, 0);
+  assert.deepEqual(await cache.read("a"), ["ana"]);
 });
 
 test("the SFU adapter treats a room that does not exist as empty", async () => {

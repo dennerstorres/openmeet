@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import type { FastifyInstance } from "fastify";
+import { gzipSync } from "node:zlib";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppEnv } from "./poc-join.js";
 
 // ADR 0014: the instance serves the web client at its own origin. The files are read once at start into
@@ -22,12 +23,17 @@ const TYPES: Record<string, string> = {
   ".tflite": "application/octet-stream",
 };
 
+// F06-04: compressed once at load. Images and fonts are already compressed; the model barely shrinks.
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".svg", ".json", ".webmanifest", ".txt", ".wasm"]);
+
 const IMMUTABLE = "public, max-age=31536000, immutable";
 // Vite names built assets `name-<hash>.ext` under assets/.
 const HASHED = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/;
 
 interface WebFile {
   body: Buffer;
+  /** Present only when it is smaller than `body`. */
+  gzip?: Buffer;
   type: string;
   cache: string;
 }
@@ -63,16 +69,43 @@ export function webClientCsp(env: AppEnv): string {
   ].join("; ");
 }
 
+/** Whether `Accept-Encoding` allows gzip: named with q above 0, or covered by `*`. */
+function acceptsGzip(header: string | string[] | undefined): boolean {
+  const weights = new Map<string, number>();
+  for (const part of String(header ?? "").split(",")) {
+    const [name = "", ...params] = part.split(";").map((piece) => piece.trim().toLowerCase());
+    const q = params.find((piece) => piece.startsWith("q="));
+    weights.set(name, q === undefined ? 1 : Number(q.slice(2)));
+  }
+  return (weights.get("gzip") ?? weights.get("*") ?? 0) > 0;
+}
+
+function sendFile(request: FastifyRequest, reply: FastifyReply, headers: Record<string, string>, file: WebFile): FastifyReply {
+  reply.headers(headers).header("cache-control", file.cache).type(file.type);
+  if (file.gzip === undefined) return reply.send(file.body);
+  // CORS already set `Vary: Origin`; both must reach the caches in between.
+  const vary = reply.getHeader("vary");
+  reply.header("vary", vary === undefined ? "Accept-Encoding" : `${String(vary)}, Accept-Encoding`);
+  if (!acceptsGzip(request.headers["accept-encoding"])) return reply.send(file.body);
+  return reply.header("content-encoding", "gzip").send(file.gzip);
+}
+
 function loadFiles(root: string): Map<string, WebFile> {
   const files = new Map<string, WebFile>();
   for (const entry of readdirSync(root, { recursive: true })) {
     const relative = String(entry).split(path.sep).join("/");
     const full = path.join(root, relative);
     if (!statSync(full).isFile()) continue;
-    const type = TYPES[path.extname(relative).toLowerCase()];
+    const extension = path.extname(relative).toLowerCase();
+    const type = TYPES[extension];
     if (type === undefined) continue;
     const route = `/${relative}`;
-    files.set(route, { body: readFileSync(full), type, cache: HASHED.test(route) ? IMMUTABLE : "no-cache" });
+    const file: WebFile = { body: readFileSync(full), type, cache: HASHED.test(route) ? IMMUTABLE : "no-cache" };
+    if (COMPRESSIBLE.has(extension)) {
+      const gzip = gzipSync(file.body, { level: 9 });
+      if (gzip.length < file.body.length) file.gzip = gzip;
+    }
+    files.set(route, file);
   }
   return files;
 }
@@ -94,16 +127,16 @@ export function registerWebClient(app: FastifyInstance, env: AppEnv, root: strin
 
   for (const [route, file] of files) {
     if (route.startsWith("/api/") || route.startsWith("/convite/") || route.startsWith("/health/")) continue;
-    app.get(route, async (_request, reply) => reply.headers(headers).header("cache-control", file.cache).type(file.type).send(file.body));
+    app.get(route, async (request, reply) => sendFile(request, reply, headers, file));
   }
-  app.get("/", async (_request, reply) => reply.headers(headers).header("cache-control", page.cache).type(page.type).send(page.body));
+  app.get("/", async (request, reply) => sendFile(request, reply, headers, page));
 
   // Any other page path opens the client. /api and /health keep the plain JSON 404 the client reads as an outdated API.
   app.setNotFoundHandler(async (request, reply) => {
     const pathname = request.url.split("?")[0] ?? "";
     const apiPath = pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/health/");
     if ((request.method === "GET" || request.method === "HEAD") && !apiPath && !path.extname(pathname)) {
-      return reply.code(200).headers(headers).header("cache-control", page.cache).type(page.type).send(page.body);
+      return sendFile(request, reply.code(200), headers, page);
     }
     return reply.code(404).send({ message: `Route ${request.method}:${pathname} not found`, error: "Not Found", statusCode: 404 });
   });

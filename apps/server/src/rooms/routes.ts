@@ -47,6 +47,7 @@ import {
   type RoomErrorCode,
 } from "./service.js";
 import type { RoomMedia } from "./media.js";
+import { OccupantCache } from "./occupant-cache.js";
 import { PlatformPresence } from "./platform-presence.js";
 import { ChatEvents, type ChatEventName } from "./events.js";
 import {
@@ -207,6 +208,8 @@ function param(request: FastifyRequest, key: string): string {
 
 export function registerRooms(app: FastifyInstance, env: AppEnv, db: MigrationClient | undefined, media: RoomMedia | undefined, pushSender?: PushSender): void {
   const platformPresence = new PlatformPresence();
+  const listOccupants = media?.occupants?.bind(media);
+  const occupants = listOccupants && new OccupantCache(listOccupants);
   const uploads = createAttemptGate(10, 60_000);
   function allowUpload(actor: PublicUser): void {
     if (!uploads.allow(actor.id, Date.now())) throw new AuthError("rate_limited");
@@ -381,7 +384,7 @@ export function registerRooms(app: FastifyInstance, env: AppEnv, db: MigrationCl
       return reply
         .code(200)
         .header("cache-control", "no-store")
-        .send(await serverPresence(db, actor, param(request, "id"), media));
+        .send(await serverPresence(db, actor, param(request, "id"), occupants));
     } catch (error) {
       return sendError(request, reply, error);
     }

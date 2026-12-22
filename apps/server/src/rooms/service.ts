@@ -9,6 +9,7 @@ import { hashSecret } from "../auth/tokens.js";
 import { heldRooms, releaseHold, revokeAfter } from "../auth/media-hold.js";
 import { roomGrant } from "./grant.js";
 import type { RoomMedia } from "./media.js";
+import type { OccupantCache } from "./occupant-cache.js";
 import { PlatformPresence, type ActivityState } from "./platform-presence.js";
 import { purgeRoomMessages } from "./messages.js";
 
@@ -557,16 +558,16 @@ export interface RoomOccupant {
   displayName: string;
 }
 
-// ADR 0011. Read from the SFU on each request, never stored. Names come from the database, not from the token.
+// ADR 0011. Read from the SFU through a short in-memory cache (F06-04), never stored. Access is checked on every
+// request, before the cache. Names come from the database, not from the token.
 export async function serverPresence(
   db: MigrationClient,
   actor: PublicUser,
   id: string,
-  media: RoomMedia | undefined,
+  occupants: OccupantCache | undefined,
 ): Promise<Record<string, RoomOccupant[]>> {
   const access = await loadServerAccess(db, actor, serverId(id));
   requireMember(access);
-  const occupants = media?.occupants?.bind(media);
   if (!occupants) throw new RoomError("presence_unavailable");
   const open = await db.query("select id from rooms where server_id = $1 and ended_at is null order by created_at, id", [access.server.id]);
   const roomIds = open.rows.flatMap((row) => {
@@ -575,7 +576,7 @@ export async function serverPresence(
   });
   let lists: string[][];
   try {
-    lists = await Promise.all(roomIds.map((room) => occupants(room)));
+    lists = await Promise.all(roomIds.map((room) => occupants.read(room)));
   } catch {
     throw new RoomError("presence_unavailable");
   }

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { FastifyInstance } from "fastify";
@@ -81,11 +84,11 @@ async function account(app: FastifyInstance, adminToken: string, username: strin
   return (response.json() as { id: string }).id;
 }
 
-async function world(): Promise<World> {
+async function world(webRoot?: string): Promise<World> {
   const db = pgliteClient(new PGlite());
   await applyMigrations(db);
   const media: RoomMedia = { disconnect: async () => undefined, closeRoom: async () => undefined };
-  const app = await buildApp({ logger: false, env, db, media });
+  const app = await buildApp({ logger: false, env, db, media, ...(webRoot === undefined ? {} : { webRoot }) });
   const created = await app.inject({
     method: "POST",
     url: "/api/v1/auth/bootstrap",
@@ -245,6 +248,39 @@ test("server members receive room messages live; outsiders and removed members d
   } finally {
     for (const stream of streams) stream.close();
     await w.app.close();
+  }
+});
+
+test("the event stream is never compressed or held, even next to the gzipped web client", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "openmeet-sse-web-"));
+  await writeFile(path.join(root, "index.html"), `<!doctype html>${"<p>oi</p>".repeat(500)}`);
+  const w = await world(root);
+  const controller = new AbortController();
+  try {
+    const headers = { "accept-encoding": "gzip" };
+    const page = await fetch(`${w.base}/`, { headers });
+    assert.equal(page.headers.get("content-encoding"), "gzip");
+    await page.arrayBuffer();
+    const stream = await fetch(`${w.base}/api/v1/events`, { headers: { ...headers, ...auth(w.member) }, signal: controller.signal });
+    assert.equal(stream.status, 200);
+    assert.equal(stream.headers.get("content-encoding"), null);
+    assert.match(String(stream.headers.get("content-type")), /^text\/event-stream/);
+    assert.ok(stream.body);
+    const reader = stream.body.getReader();
+    await send(w, w.owner, "chega na hora");
+    let text = "";
+    const late = setTimeout(() => controller.abort(), 2_000);
+    while (!text.includes("chega na hora")) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += new TextDecoder().decode(value);
+    }
+    clearTimeout(late);
+    assert.match(text, /chega na hora/);
+  } finally {
+    controller.abort();
+    await w.app.close();
+    await rm(root, { recursive: true, force: true });
   }
 });
 

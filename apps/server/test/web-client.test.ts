@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 import { buildApp } from "../src/app.js";
 import { liveKitConnect, webClientCsp } from "../src/web-client.js";
 
@@ -78,6 +79,97 @@ test("index.html has the CSP and no cache; hashed assets cache for a year", asyn
     assert.equal(wasm.headers["content-type"], "application/wasm");
     const model = await app.inject({ method: "GET", url: "/media/selfie_segmenter.tflite" });
     assert.equal(model.statusCode, 200);
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const bigScript = Array.from({ length: 40_000 }, (_, index) => `export const item${index} = "valor ${index * 7919}";`).join("\n");
+
+test("text assets travel gzipped when the browser accepts it, with the same headers", async () => {
+  const root = await webRoot();
+  await writeFile(path.join(root, "assets", "index-AbCd1234.js"), bigScript);
+  assert.ok(bigScript.length > 1_500_000);
+  const app = await buildApp({ logger: false, env, webRoot: root });
+  const gzip = { "accept-encoding": "gzip, deflate, br, zstd" };
+  try {
+    const script = await app.inject({ method: "GET", url: "/assets/index-AbCd1234.js", headers: gzip });
+    assert.equal(script.statusCode, 200);
+    assert.equal(script.headers["content-encoding"], "gzip");
+    assert.ok(script.rawPayload.length < 500_000, String(script.rawPayload.length));
+    assert.equal(Number(script.headers["content-length"]), script.rawPayload.length);
+    assert.equal(gunzipSync(script.rawPayload).toString("utf8"), bigScript);
+    assert.match(String(script.headers["content-type"]), /^text\/javascript/);
+    assert.equal(script.headers["cache-control"], "public, max-age=31536000, immutable");
+    assert.equal(script.headers["content-security-policy"], webClientCsp(env));
+    assert.equal(script.headers["x-content-type-options"], "nosniff");
+    // CORS already varies on Origin; both must stay.
+    assert.deepEqual(String(script.headers.vary).split(", ").sort(), ["Accept-Encoding", "Origin"]);
+
+    const head = await app.inject({ method: "HEAD", url: "/assets/index-AbCd1234.js", headers: gzip });
+    assert.equal(head.headers["content-encoding"], "gzip");
+    assert.equal(head.headers["content-length"], script.headers["content-length"]);
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the page and its fallback route are gzipped too", async () => {
+  const root = await webRoot();
+  const page = html.replace("<head>", `<head>${"<meta name=x>".repeat(200)}`);
+  await writeFile(path.join(root, "index.html"), page);
+  const app = await buildApp({ logger: false, env, webRoot: root });
+  try {
+    for (const url of ["/", "/servidores/abc"]) {
+      const response = await app.inject({ method: "GET", url, headers: { "accept-encoding": "gzip" } });
+      assert.equal(response.statusCode, 200);
+      assert.equal(response.headers["content-encoding"], "gzip", url);
+      assert.equal(gunzipSync(response.rawPayload).toString("utf8"), page);
+      assert.equal(response.headers["cache-control"], "no-store");
+      assert.equal(response.headers["content-security-policy"], webClientCsp(env));
+    }
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a client that does not accept gzip gets the plain file, still marked as varying", async () => {
+  const root = await webRoot();
+  await writeFile(path.join(root, "assets", "index-AbCd1234.js"), bigScript);
+  const app = await buildApp({ logger: false, env, webRoot: root });
+  try {
+    for (const accept of [undefined, "", "br", "identity", "gzip;q=0", "gzip; q=0.000, *", "*;q=0"]) {
+      const headers = accept === undefined ? {} : { "accept-encoding": accept };
+      const plain = await app.inject({ method: "GET", url: "/assets/index-AbCd1234.js", headers });
+      assert.equal(plain.headers["content-encoding"], undefined, accept);
+      assert.equal(plain.body === bigScript, true, accept);
+      assert.match(String(plain.headers.vary), /Accept-Encoding/);
+    }
+    for (const accept of ["GZIP", "br;q=1, gzip;q=0.5", "*"]) {
+      const packed = await app.inject({ method: "GET", url: "/assets/index-AbCd1234.js", headers: { "accept-encoding": accept } });
+      assert.equal(packed.headers["content-encoding"], "gzip", accept);
+    }
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("already compressed formats and API answers are never gzipped", async () => {
+  const root = await webRoot();
+  // Repetitive on purpose: only the type, not the size, may keep these out.
+  await writeFile(path.join(root, "icon.png"), "a".repeat(10_000));
+  await writeFile(path.join(root, "font.woff2"), "a".repeat(10_000));
+  const app = await buildApp({ logger: false, env, webRoot: root });
+  try {
+    for (const url of ["/icon.png", "/font.woff2", "/api/v1/instance", "/api/v1/nada", "/health/live"]) {
+      const response = await app.inject({ method: "GET", url, headers: { "accept-encoding": "gzip" } });
+      assert.equal(response.headers["content-encoding"], undefined, url);
+      assert.doesNotMatch(String(response.headers.vary), /Accept-Encoding/, url);
+    }
   } finally {
     await app.close();
     await rm(root, { recursive: true, force: true });
