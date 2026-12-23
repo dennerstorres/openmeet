@@ -46,7 +46,13 @@ export function screenCapture(mode: ScreenMode, withAudio: boolean, experiment: 
   };
 }
 
-/** VP9 first with a VP8 backup for clients that cannot decode it; PC audio as stereo music, never DTX. */
+/**
+ * VP9 first with a VP8 backup for clients that cannot decode it; PC audio as stereo music, never DTX.
+ *
+ * VP9 turns simulcast off by hand. LiveKit 2.23 sets L1T3 for a VP9 screen and then reads that same mode, with its
+ * default `simulcast: true`, as a request for two streams: full and half size. On a slow uplink only the half
+ * survived, so shared text never got sharp (F17-06).
+ */
 export function screenPublish(mode: ScreenMode, experiment: ScreenExperiment | null = null): TrackPublishOptions {
   const p = screenProfile(mode, experiment);
   const codec = experiment?.kind === "codec" ? experiment.codec : "vp9";
@@ -54,7 +60,7 @@ export function screenPublish(mode: ScreenMode, experiment: ScreenExperiment | n
     videoCodec: codec,
     // The backup only exists for SVC codecs; VP8 and H.264 are already the fallback themselves.
     backupCodec: codec === "vp9",
-    ...(experiment?.kind === "simulcast" ? { simulcast: experiment.enabled } : {}),
+    ...(experiment?.kind === "simulcast" ? { simulcast: experiment.enabled } : codec === "vp9" ? { simulcast: false } : {}),
     screenShareEncoding: { maxBitrate: p.maxBitrate, maxFramerate: p.frameRate, priority: "high" },
     degradationPreference: p.degradation,
     audioPreset: AudioPresets.musicHighQualityStereo,

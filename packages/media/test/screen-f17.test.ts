@@ -34,7 +34,9 @@ test("F17-04: production publish and room options stay exactly ADR 0029 without 
   assert.deepEqual(screenPublish("detail", null), screenPublish("detail"));
   assert.equal(screenPublish("detail").videoCodec, "vp9");
   assert.equal(screenPublish("detail").backupCodec, true);
-  assert.equal("simulcast" in screenPublish("detail"), false);
+  // F17-06: left to the SDK default, a VP9 screen goes out twice and a slow uplink keeps only the half-size one.
+  assert.equal(screenPublish("detail").simulcast, false);
+  assert.equal(screenPublish("motion").simulcast, false);
   assert.deepEqual(screenCapture("detail", false).resolution, { width: 2560, height: 1440, frameRate: 30 });
   assert.equal(screenContentHint("detail"), "detail");
 });
@@ -45,7 +47,8 @@ test("F17-04/05: each experiment touches only its own knob", () => {
   assert.equal(h264.videoCodec, "h264");
   assert.equal(h264.backupCodec, false);
   assert.deepEqual(h264.screenShareEncoding, base.screenShareEncoding);
-  assert.equal(screenPublish("detail", { kind: "simulcast", enabled: false }).simulcast, false);
+  assert.equal("simulcast" in h264, false);
+  assert.equal(screenPublish("detail", { kind: "simulcast", enabled: true }).simulcast, true);
   const low = screenProfile("detail", { kind: "resolution", preset: "1080p15" });
   assert.deepEqual([low.width, low.height, low.frameRate, low.maxBitrate], [1920, 1080, 15, 4_000_000]);
   assert.equal(screenPublish("detail", { kind: "resolution", preset: "1440p15" }).screenShareEncoding?.maxFramerate, 15);
