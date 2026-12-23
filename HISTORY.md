@@ -1,5 +1,9 @@
 # HISTORY — registro cronológico
 
+### 2026-12-22 — F07-22 e F17-06, release 0.2.29 publicada e tela conferida em chamada real — Claude
+Commit `c934be2`; `main` e tag anotada `v0.2.29` enviadas atomicamente. CI da tag 51234424829 e da `main` 51234423981 PASS; release 51234424892 PASS (Windows 10m10s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.29. Quatro assets baixados e conferidos: instalador de 8.407.454 bytes, SHA-256 `3c84138d8bc9a597163f42b1d6c119aa3900e4269bf490f8bbc2f46b96ace7cb` igual ao SHA256SUMS e ao digest do GitHub; `latest.json` declara 0.2.29, URL correta e assinatura igual à do `.sig`. Versão 0.2.29 instalada no PC do usuário.
+Chamada real repetida com o `.exe` 0.2.29 e o mesmo iPhone: o usuário relata texto nítido. Diagnóstico: 51 de 51 amostras (100 s) no mesmo tamanho, 930x1004, com um encoder e nenhuma limitada por banda; banda disponível mediana de 5.226 kbps, contra 969 antes. Numa queda momentânea a 701 kbps o tamanho não caiu. A janela tinha outro tamanho (antes 1266x792), então os dois testes não são idênticos. Pendentes: revisão independente, comparação com o navegador (F17-08), M07 no PC.
+
 ### 2026-12-22 — F07-22, preparação da release 0.2.29 — Claude
 Direto na `main`, a partir de `b44be1d`, por pedido explícito do usuário de lançar a versão. Versão `0.2.29` em `apps/desktop/package.json`, `Cargo.toml`, `Cargo.lock` e `tauri.conf.json`. Conteúdo novo do instalador: tela compartilhada em um fluxo só (F17-06).
 Windows 11, Node 24.18.0: desktop 69/69 (inclui builds Vite desktop e web), scripts 27/27, typecheck do desktop, Prettier dos manifests JSON e `cargo metadata --locked` PASS. Media 113/113 e shared 94/94 rodaram em `b44be1d`, sem mudança depois. Servidor e Rust ficam a cargo do CI. Instalador não compilado localmente: o workflow da tag faz o build assinado.

@@ -6,7 +6,7 @@ Data: 2026-12-22. Relatório e roadmap: `docs/reviews/evolution-audit-2026-12-22
 
 - **F06-02**: keepalive do SSE e testes Rust no CI. **F06-03**: reingresso automático. **F06-04**: gzip do cliente web e cache da presença.
 - **F17-06**: tela VP9 em um fluxo só. Antes, com pouca banda, só a versão de metade do tamanho chegava ao espectador.
-- Todas em `WAITING_VALIDATION`. Release publicada mais recente: 0.2.28, que ainda **não** tem a F17-06.
+- Todas em `WAITING_VALIDATION`. Release publicada mais recente: 0.2.29, com a F17-06.
 
 ## Decisões
 
@@ -15,8 +15,7 @@ Data: 2026-12-22. Relatório e roadmap: `docs/reviews/evolution-audit-2026-12-22
 
 ## Em aberto
 
-- Repetir a chamada real com a F17-06, pelo site ou por um `.exe` novo, e exportar o diagnóstico.
-- Banda estimada em cerca de 1 Mbps sem perda de pacotes. O servidor fica na Europa (RTT de cerca de 250 ms); a relação entre as duas coisas não está provada.
+- F17-06 conferida em chamada real com a 0.2.29: texto nítido, banda disponível mediana de 5,2 Mbps (antes 1 Mbps), com RTT igual de cerca de 250 ms (servidor na Europa). Falta testar banda baixa sustentada e comparar com o navegador.
 - M07: falta cortar a rede do PC por 60 s, no `.exe` e na web. No iPhone, voltou em cerca de 10 s.
 - Travamento do seletor de janelas do WebView2, visto uma vez, sem causa determinada.
 - Com a janela em cerca de 800 px, abrir o chat da sala deixa um bloco escuro sobre a lista de membros.

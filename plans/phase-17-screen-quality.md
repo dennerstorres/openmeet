@@ -13,7 +13,7 @@ Relatório técnico: [`docs/reviews/F17-codex-audit.md`](../docs/reviews/F17-cod
 | F17-03 | Bancada reproduzível: analisador de traço, fixtures de cenário e relatório offline | IMPLEMENTED (parcial: sem SFU local automatizado) | F17-02 | Claude | G17 |
 | F17-04 | Experimentos de codec, resolução, simulcast, `contentHint` e qualidade explícita | IMPLEMENTED (interruptores); experimentos NOT_RUN | F17-02 | Claude + Humano | G17 |
 | F17-05 | Investigação de `adaptiveStream`, `dynacast` e `pixelDensity` | IMPLEMENTED (interruptores); experimentos NOT_RUN | F17-02 | Claude + Humano | G17 |
-| F17-06 | Correções comprovadas e testes de regressão | WAITING_VALIDATION (tela VP9 em um fluxo só; falta repetir a chamada real) | F17-04,F17-05 | Claude | G4,G17 |
+| F17-06 | Correções comprovadas e testes de regressão | WAITING_VALIDATION (tela VP9 em um fluxo só; chamada real conferida; falta revisão independente) | F17-04,F17-05 | Claude | G4,G17 |
 | F17-07 | Revisão técnica independente do diff e do relatório | APPROVED (três leituras Codex; veredito final Sim, exceto F17-08; limitações aceitas documentadas) | F17-01..F17-05 | Codex | G17 |
 | F17-08 | Validação manual posterior no `.exe` e no navegador | WAITING_VALIDATION | F17-07 | Humano | G17 |
 
@@ -51,7 +51,8 @@ Rodada de 2026-12-22: a tela VP9 passa a ser publicada com `simulcast: false`. O
 
 - Chamada real (`.exe` 0.2.28 enviando, iPhone 14 Pro Max com Safari assistindo, SFU de produção, RTT de cerca de 250 ms): 75 de 120 amostras de envio em 633x396 e 44 em 1266x792; banda disponível mediana de 969 kbps; 105 de 120 amostras limitadas por banda; o texto nunca ficou nítido.
 - SFU local `livekit-server` v1.13.10, Edge headless, tela sintética de 1266x792: antes, dois fluxos e o espectador recebeu 633x396; depois, um fluxo e o espectador recebeu 1266x792.
-- Limite: a prova local não simula banda baixa. O ganho com cerca de 1 Mbps depende de repetir a chamada real. A correção vale para `.exe` e web e não explica diferença entre os dois.
+- Chamada real repetida com o `.exe` 0.2.29 e o mesmo iPhone: o usuário relata texto nítido. Diagnóstico: 51 de 51 amostras (100 s) no mesmo tamanho, 930x1004, com um encoder e nenhuma limitada por banda; banda disponível mediana de 5.226 kbps, contra 969 antes. Numa queda momentânea a 701 kbps o tamanho não caiu. A janela tinha outro tamanho (antes 1266x792), então os dois testes não são idênticos.
+- Limite: banda baixa sustentada não foi testada depois da correção. A correção vale para `.exe` e web e não explica diferença entre os dois.
 
 ## F17-07 — revisão
 
