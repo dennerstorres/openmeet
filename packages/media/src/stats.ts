@@ -4,6 +4,8 @@ export interface StatLike {
   type: string;
   id?: string;
   packetsLost?: number;
+  /** remote-inbound-rtp: share of what we sent that the server missed, 0 to 1. */
+  fractionLost?: number;
   jitter?: number;
   currentRoundTripTime?: number;
   nominated?: boolean;
@@ -39,7 +41,17 @@ export interface StatLike {
   powerEfficientDecoder?: boolean;
 }
 
-const TRACE_NUMBERS = ["bytesReceived", "packetsReceived", "framesDropped", "framesDecoded", "framesEncoded", "freezeCount", "pliCount", "nackCount"] as const;
+const TRACE_NUMBERS = [
+  "bytesReceived",
+  "packetsReceived",
+  "fractionLost",
+  "framesDropped",
+  "framesDecoded",
+  "framesEncoded",
+  "freezeCount",
+  "pliCount",
+  "nackCount",
+] as const;
 
 export interface ScreenRampSample {
   elapsedMs: number;
@@ -88,6 +100,7 @@ interface RawStat {
   type: string;
   id?: unknown;
   packetsLost?: unknown;
+  fractionLost?: unknown;
   jitter?: unknown;
   currentRoundTripTime?: unknown;
   nominated?: unknown;

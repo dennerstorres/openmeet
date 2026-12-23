@@ -58,7 +58,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { holdMeetingLock } from "../shell/background";
 import { CardStage, type GridCapacity } from "./Cards";
 import { LocalMuteIndicator } from "./Icons";
-import { callStatus } from "./call-status";
+import { callStatus, connectionNotice } from "./call-status";
 import { playbackKey, readPlayback, savePlayback, storedBlurEnabled, saveBlurEnabled } from "./meeting-preferences";
 import { MenuRow, type MenuItem as ActionItem } from "./ContextMenu";
 import { Face, ImagePicker } from "./images";
@@ -158,6 +158,7 @@ const idleSnapshot: PocSnapshot = {
   diagnostics: [],
   devices: [],
   stats: emptyStats(),
+  connection: null,
   reconnect: EMPTY_RECONNECT,
   microphone: false,
   microphoneOnReturn: false,
@@ -238,6 +239,8 @@ const ERROR_TEXT: Record<string, string> = {
 };
 
 const PRESENCE_MS = 5000;
+/** A phone or tablet in the web client; the notice must not call it a PC. */
+const HANDHELD = __WEB__ && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 const PLATFORM_PRESENCE_MS = 20_000;
 const AWAY_MS = 5 * 60_000;
 
@@ -701,6 +704,8 @@ export function MeetingApp() {
   }, []);
   const callState = state.step === "meeting" ? callStatus(state.rejoin, media.phase, media.disconnectReason, state.pending) : null;
   const returning = callState?.returning === true;
+  const connection = state.step === "meeting" ? connectionNotice(media.connection, media.phase, HANDHELD) : null;
+  const connectionBad = connection !== null && connection.quality !== "good";
   const holdCall = state.step === "meeting" && (publicationControlsEnabled(media.phase) || returning);
   // F06-03: a hidden document is suspended, and the wait to come back would stop with it.
   useEffect(() => {
@@ -1474,12 +1479,12 @@ export function MeetingApp() {
         {inCall ? (
           <section className="voice-panel" aria-label="Chamada atual">
             <div className="voice-row">
-              <span className={`voice-icon${callState || reconnectText ? " warn" : ""}`}>
+              <span className={`voice-icon${callState || reconnectText || connectionBad ? " warn" : ""}`}>
                 <IconSignal />
               </span>
               <div>
-                <strong className={callState || reconnectText ? "warn" : undefined}>
-                  {callState ? callState.title : reconnectText ? "Reconectando" : "Voz conectada"}
+                <strong className={callState || reconnectText || connectionBad ? "warn" : undefined}>
+                  {callState ? callState.title : reconnectText ? "Reconectando" : connectionBad ? connection.label : "Voz conectada"}
                 </strong>
                 <p className="origin">
                   {state.activeRoomName ?? "Reunião"} / {activeServer?.name ?? "servidor"}
@@ -2271,6 +2276,11 @@ export function MeetingApp() {
                 {elapsedLabel ? ` · ${elapsedLabel}` : ""}
                 {reconnectText ? ` · ${reconnectText}` : ""}
               </p>
+              {/* Always mounted, so a screen reader hears each change once. */}
+              <span className={`call-connection${connection ? ` ${connection.quality}` : ""}`} role="status" title={connection?.detail || undefined}>
+                {connection?.label}
+                {connection?.detail ? <span className="sr">. {connection.detail}</span> : null}
+              </span>
               <IconAction
                 className={`call-chat-toggle${callChat ? " on" : ""}`}
                 label={callChat ? "Fechar o chat da sala" : "Abrir o chat da sala"}

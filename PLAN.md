@@ -1,6 +1,12 @@
 # PLAN — roadmap executável (fonte de verdade)
 
-Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02), a 3 (F06-03) e a 4 (F06-04). As demais aguardam aprovação.
+Evolução — auditoria e roadmap de 12 iniciativas em `docs/reviews/evolution-audit-2026-12-22.md`. O usuário aprovou em 2026-12-22 as iniciativas 1 e 2 (F06-02), a 3 (F06-03), a 4 (F06-04), a 8 (F05-02) e a 9 (F04-16). As demais aguardam aprovação.
+
+F05-02 — Janela lembrada (achado E5): WAITING_VALIDATION em 2026-12-22. O `.exe` reabre com o tamanho, a posição e a maximização de antes, sempre em área visível, e abre pela primeira vez em 1280x800. Conferido com um `.exe` de desenvolvimento em um monitor; faltam o instalado, a remoção real de um monitor e telas com escalas diferentes.
+
+F04-15 — Chat da sala sem vazar sobre os membros: WAITING_VALIDATION em 2026-12-22. O chat fica ao lado dos cards quando há espaço (ADR 0031) e ocupa a área da chamada quando não há. Conferido no navegador em 375, 800, 960 e 1280 px; falta o `.exe` instalado.
+
+F04-16 — Aviso de conexão na chamada: WAITING_VALIDATION em 2026-12-22. Boa, instável ou PC sobrecarregado, com as métricas que já existiam. Testado com amostras e com perda simulada no navegador; falta chamada real com rede ruim e com PC no limite.
 
 F06-04 — Compressão do cliente web e cache curto da presença (achados E6 e E7, `docs/reviews/evolution-audit-2026-12-22.md`): WAITING_VALIDATION em 2026-12-22. A API comprime os arquivos do cliente uma vez na carga e negocia por `Accept-Encoding`; o JS do build cai de 1.604.155 para 437.561 bytes. A presença faz uma consulta ao SFU por sala a cada 1,5 s, com o acesso conferido em todo pedido. Testes automáticos passam; falta conferir em produção, depois do deploy, o roteiro de `plans/phase-06-resilience.md`, e revisão independente. Branch `claude/f06-04-compressao-e-presenca-b2d3a3`.
 
@@ -115,7 +121,10 @@ F09-08 — Presença dos membros do servidor: WAITING_VALIDATION. Implementada e
 | F04-12 | Reuniões | Configurações globais de áudio, vídeo e diagnóstico | F04-11 | WAITING_VALIDATION | Claude | G4 |
 | F04-13 | Reuniões | Remover salas e servidores (ADR 0023) | F04-12 | WAITING_VALIDATION | Claude | G4,G10 |
 | F04-14 | Reuniões | Preferências de áudio individual e blur | F04-02 | WAITING_VALIDATION | Codex | G4,G9,G12 |
+| F04-15 | Reuniões | Chat da sala dentro da própria caixa (ADR 0031) | F04-14 | WAITING_VALIDATION | Claude | G4,G12 |
+| F04-16 | Reuniões | Aviso de conexão: boa, instável ou PC sobrecarregado | F06-01 | WAITING_VALIDATION | Claude | G4,G6 |
 | F05-01 | Desktop | Bandeja, atalhos, notificações, sessão | F04-04 | IMPLEMENTED | Grok | G5 |
+| F05-02 | Desktop | Lembrar tamanho, posição e maximização da janela | F05-01 | WAITING_VALIDATION | Claude | G5,G10 |
 | F06-01 | Resiliência | Stats WebRTC/logs/reconexão/export | F05-01 | IMPLEMENTED | Grok | G6 |
 | F06-02 | Resiliência | Keepalive do chat não derruba a API; testes Rust no CI | F13-04 | WAITING_VALIDATION | Claude | G6,G10 |
 | F06-03 | Resiliência | Reingresso automático após queda definitiva | F06-01 | WAITING_VALIDATION | Claude | G6 |

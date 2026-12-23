@@ -101,3 +101,21 @@ Não concluir fase por implementação superficial ou mocks. Dependências exter
 READY em 2026-12-21 por pedido explícito, sobre os controles F04-02 e a sidebar F09-04 já implementados. Escopo: indicador de silêncio local no card e lista; mute/volume individual por conta e instância; restaurar blur local ao iniciar o aplicativo. Branch `codex/F04-14-preferencias-reuniao`. Arquivos previstos: MeetingApp.tsx, Cards.tsx, Icons.tsx, App.css, meeting-preferences.ts, video-background.ts, testes desktop/mídia e documentação. Testes: persistência/releitura, isolamento de conta/instância, dados inválidos, processor suportado/incompatível, typecheck, lint e builds. Prova em chamada real permanece pendente.
 
 WAITING_VALIDATION em 2026-12-21. Implementação e testes automatizados concluídos; 52/52 desktop, 103/103 mídia, typecheck, ESLint e builds Vite desktop/web PASS. O teste do atualizador que dependia de um intervalo de 10 ms foi estabilizado com relógio controlado. Handoff em HISTORY.md. Conferir no .exe e na web: silenciar um colega, conferir o ícone em ambos os locais, sair e voltar, reiniciar, conferir volume/mute restaurados, voltar a ouvir e reiniciar novamente. Ativar/desativar blur e reiniciar com câmera desligada; ligar a câmera e conferir o efeito escolhido. Revisão independente pendente.
+
+## F04-15 — chat da sala dentro da própria caixa
+
+WAITING_VALIDATION em 2026-12-22. Reproduzido no app real com API e LiveKit locais, em 800x630, com duas pessoas com áudio na chamada. A hipótese do cartão vazando era parte da causa: `.text-room` é `position: absolute` e saía de `.call-chat`, cobrindo a chamada inteira em qualquer largura; a caixa vazia do chat e os cards, sem `min-width: 0`, transbordavam sobre os membros.
+
+Agora o chat fica ao lado dos cards a partir de 1180 px de janela com os membros abertos, ou 940 px com eles fechados. Abaixo disso ele ocupa a área da chamada, como já acontecia, e os cards saem do layout; o áudio das pessoas continua.
+
+## F04-16 — aviso de conexão
+
+WAITING_VALIDATION em 2026-12-22 (iniciativa 9). Regra em `packages/media/src/connection-quality.ts`, alimentada pela leitura de 5 em 5 s que já existia.
+
+- **Instável:** perda de 5% ou mais, jitter do áudio de 60 ms ou mais, RTT 300 ms acima do melhor da própria chamada, ou envio limitado por banda com menos de 1 Mbps disponível. O RTT absoluto não conta.
+- **PC sobrecarregado:** encoder limitado pela CPU em metade do intervalo ou mais. A rede tem prioridade.
+- **Sem piscar:** 2 leituras seguidas para avisar, 4 para voltar a "boa", e limites mais baixos para sair do que para entrar.
+
+Limites: os limiares vêm de amostras e devem ser ajustados com chamada real; a perda de um colega pode chegar pelo SFU e aparecer como instável aqui, por isso o texto não culpa a internet da pessoa; PC lento só ao receber vídeo não é detectado; em tela cheia o aviso não aparece.
+
+Falta conferir em chamada real: rede normal com RTT de 250 ms fica em "Conexão boa"; rede ruim mostra "instável" e volta; compartilhar tela em PC fraco mostra "PC sobrecarregado"; leitor de tela anuncia a mudança uma vez.

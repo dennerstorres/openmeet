@@ -1418,10 +1418,43 @@ a {
 }
 
 .call-strip p {
-  flex: 1;
+  flex: 1 0 auto;
+  max-width: 100%;
   margin: 0;
   color: var(--text-faint);
   font-size: 14px;
+}
+
+.call-connection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* As in .call-return: out of the flow, still in the accessibility tree. */
+.call-connection:empty {
+  position: absolute;
+}
+
+.call-connection:not(:empty)::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--glow);
+  content: "";
+}
+
+.call-connection.unstable,
+.call-connection.overloaded {
+  color: var(--warn);
+}
+
+.call-connection.unstable::before,
+.call-connection.overloaded::before {
+  border-radius: 2px;
+  background: var(--warn);
 }
 
 .call-room {
@@ -1501,7 +1534,8 @@ a {
   color: var(--text-faint);
 }
 
-/* ADR 0031: the room's chat sits beside the cards, which shrink instead of being covered. */
+/* ADR 0031: the room's chat sits beside the cards, which shrink instead of being covered.
+   F04-15: without room for both, the chat takes the whole call area and the cards leave the layout, so nothing spills over the members. */
 .call-body {
   display: flex;
   flex: 1;
@@ -1509,15 +1543,55 @@ a {
   min-height: 0;
 }
 
-.call-chat {
-  display: flex;
-  flex: 0 0 min(380px, 40%);
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--bg-panel);
+.call-body.with-chat > .cards {
+  display: none;
+}
+
+/* With the member list open the call area is 552px narrower than the window; with it closed, 312px. */
+@media (min-width: 1180px) {
+  .call-body.with-chat > .cards {
+    display: flex;
+  }
+
+  .call-chat {
+    position: relative;
+    flex: 0 0 clamp(260px, 40%, 380px);
+    min-width: 0;
+  }
+
+  .call-chat .text-room {
+    inset: 0;
+  }
+
+  .call-chat .chat-panel {
+    position: absolute;
+    inset: 52px 0 0 auto;
+    z-index: 2;
+    width: min(320px, 100%);
+  }
+}
+
+@media (min-width: 940px) {
+  .members-closed .call-body.with-chat > .cards {
+    display: flex;
+  }
+
+  .members-closed .call-chat {
+    position: relative;
+    flex: 0 0 clamp(260px, 40%, 380px);
+    min-width: 0;
+  }
+
+  .members-closed .call-chat .text-room {
+    inset: 0;
+  }
+
+  .members-closed .call-chat .chat-panel {
+    position: absolute;
+    inset: 52px 0 0 auto;
+    z-index: 2;
+    width: min(320px, 100%);
+  }
 }
 
 .call-chat-toggle.on {
@@ -1529,6 +1603,7 @@ a {
   flex: 1;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   min-height: 0;
 }
 

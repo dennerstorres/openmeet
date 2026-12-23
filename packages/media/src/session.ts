@@ -51,6 +51,7 @@ import {
   type ScreenRampCounter,
   type ScreenRampSample,
 } from "./stats.js";
+import { ConnectionMonitor, type ConnectionQuality } from "./connection-quality.js";
 
 export type DeviceKind = "audioinput" | "audiooutput" | "videoinput";
 
@@ -118,6 +119,8 @@ export interface PocSnapshot {
   diagnostics: DiagnosticEvent[];
   devices: DeviceOption[];
   stats: RtcSnapshot;
+  /** F04-16: null until there is something to measure. */
+  connection: ConnectionQuality | null;
   reconnect: ReconnectSummary;
   microphone: boolean;
   /** F06-03: whether the microphone opens when a dropped call comes back. */
@@ -207,6 +210,8 @@ export class LiveKitPocSession {
   /** The microphone was muted and only opened for the sound; it closes again when the sound ends. */
   private soundOpenedMic = false;
   private stats: RtcSnapshot;
+  /** F04-16: one per call, so a slow read of the previous call never reaches the new one. */
+  private connection = new ConnectionMonitor();
   private marks: ReconnectMark[] = [];
   private screenRamp: ScreenRampSample[] = [];
   private screenRampCounter: ScreenRampCounter | null = null;
@@ -392,6 +397,7 @@ export class LiveKitPocSession {
       diagnostics: [...this.diagnostics],
       devices: [...this.devices],
       stats: this.stats,
+      connection: this.connection.quality,
       reconnect: summarizeReconnect(this.marks),
       microphone: local.isMicrophoneEnabled,
       microphoneOnReturn: this.microphoneWanted,
@@ -441,6 +447,7 @@ export class LiveKitPocSession {
   async connect(url: string, token: string): Promise<void> {
     this.secrets.push(token);
     this.marks = [];
+    this.connection = new ConnectionMonitor();
     this.explicitLeave = false;
     this.disconnectReason = null;
     this.phase = nextPhase(this.phase, "connect_started");
@@ -917,8 +924,10 @@ export class LiveKitPocSession {
       }
     }
     const context = { displaySurface, userAgent: readUserAgent(), appVersion: this.appVersion };
+    const connection = this.connection;
     try {
       const stats = await collectTrackReports(tracks);
+      connection.push(stats, Date.now());
       this.stats = summarizeRtcStats(stats, context);
     } catch {
       this.stats = { ...emptyStats(), ...context };

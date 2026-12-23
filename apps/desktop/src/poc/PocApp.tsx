@@ -21,6 +21,7 @@ const idleSnapshot: PocSnapshot = {
   diagnostics: [],
   devices: [],
   stats: emptyStats(),
+  connection: null,
   reconnect: EMPTY_RECONNECT,
   microphone: false,
   microphoneOnReturn: false,

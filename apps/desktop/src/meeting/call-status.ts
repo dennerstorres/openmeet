@@ -1,4 +1,4 @@
-import type { ConnectionPhase } from "@openmeet/media";
+import type { ConnectionPhase, ConnectionQuality } from "@openmeet/media";
 import type { RejoinView } from "@openmeet/shared";
 
 export interface CallStatus {
@@ -33,4 +33,25 @@ export function callStatus(rejoin: RejoinView | null, phase: ConnectionPhase, re
   if (phase !== "fatal" && phase !== "disconnected") return null;
   const text = ENDED[reason ?? ""] ?? "A chamada foi interrompida. Para voltar, saia da sala e entre de novo.";
   return { title: "Chamada interrompida", text, returning: false, retry: false };
+}
+
+export interface ConnectionNotice {
+  quality: ConnectionQuality;
+  label: string;
+  /** What the person will notice and what helps; shown on hover and read by screen readers. */
+  detail: string;
+}
+
+/** F04-16: how the call is doing while it is up. Nothing while it drops or comes back: the strip already says that. */
+export function connectionNotice(quality: ConnectionQuality | null, phase: ConnectionPhase, handheld: boolean): ConnectionNotice | null {
+  if (quality === null || phase !== "connected") return null;
+  if (quality === "good") return { quality, label: "Conexão boa", detail: "" };
+  if (quality === "unstable") {
+    return { quality, label: "Conexão instável", detail: "O som ou a imagem pode falhar. Se continuar, chegue mais perto do Wi-Fi ou use um cabo de rede." };
+  }
+  return {
+    quality,
+    label: handheld ? "Aparelho sobrecarregado" : "PC sobrecarregado",
+    detail: "Sua câmera ou sua tela pode perder qualidade para os outros. Feche o que você não está usando.",
+  };
 }

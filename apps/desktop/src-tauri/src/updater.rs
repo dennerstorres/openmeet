@@ -83,6 +83,8 @@ pub async fn update_install(app: AppHandle, live: State<'_, CallLive>, pending: 
         install_gate(live.get(), slot.is_some())?;
         slot.take().ok_or("update_missing")?
     };
+    // The installer closes the app without another window event.
+    crate::window_state::save(&app);
     ready.update.install(&ready.bytes).map_err(|_| "update_install_failed")?;
     // NSIS in passive mode closes the app on Windows; this restart only runs where it does not.
     app.restart();

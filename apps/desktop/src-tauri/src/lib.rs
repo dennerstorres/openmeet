@@ -6,6 +6,7 @@ mod invite;
 mod session;
 mod shell;
 mod updater;
+mod window_state;
 
 /// The page shipped inside the installer. No dev port, no https.
 fn is_bundle_origin(url: &tauri::Url) -> bool {
@@ -45,14 +46,24 @@ fn media_permission(url: &tauri::Url, kind: &tauri::webview::PermissionKind, deb
 /// S-08: the only window. Navigation leaves the app page never, and no page opens a new window.
 fn create_main_window<R: tauri::Runtime, M: tauri::Manager<R>>(manager: &M) -> tauri::Result<tauri::WebviewWindow<R>> {
     let debug = cfg!(debug_assertions);
-    tauri::WebviewWindowBuilder::new(manager, "main", tauri::WebviewUrl::default())
+    let (width, height) = window_state::DEFAULT_SIZE;
+    let window = tauri::WebviewWindowBuilder::new(manager, "main", tauri::WebviewUrl::default())
         .title("OpenMeet")
-        .inner_size(800.0, 600.0)
-        // Started by the Windows login entry: the app waits in the tray.
-        .visible(!shell::started_at_login())
+        .inner_size(width, height)
+        // Hidden until it is in place, so it never jumps on the screen.
+        .visible(false)
         .on_navigation(move |url| is_app_page(url, debug))
         .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny)
-        .build()
+        .build()?;
+    // Only the place is lost if this fails: the window still opens with the default size.
+    let _ = window_state::restore(&window);
+    window_state::watch(&window);
+    // Started by the Windows login entry: the app waits in the tray.
+    if !shell::started_at_login() {
+        window.show()?;
+        let _ = window.set_focus();
+    }
+    Ok(window)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -82,6 +93,7 @@ pub fn run() {
         .manage(events::ChatStream::default())
         .manage(updater::CallLive::default())
         .manage(updater::PendingUpdate::default())
+        .manage(window_state::WindowMemory::default())
         .setup(|app| {
             use tauri_plugin_deep_link::DeepLinkExt;
             // `install` looks the window up by its label, so it is created first.

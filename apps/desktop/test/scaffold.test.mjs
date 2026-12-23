@@ -55,6 +55,22 @@ test("fullscreen maps the shell to the call only on desktop and narrow web layou
   assert.match(css, /\.web-shell\.is-fullscreen \.mobile-navigation\s*{[^}]*display:\s*none;/s);
 });
 
+test("the room chat stays in its own box and never spills over the members", () => {
+  const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
+  assert.match(css, /\.cards\s*{[^}]*min-width:\s*0;/s);
+  // Narrow: the chat takes the call area and the cards leave the layout. Wide: both, with the chat inside its box.
+  assert.match(css, /\n\.call-body\.with-chat > \.cards\s*{[^}]*display:\s*none;/s);
+  for (const [width, scope] of [
+    ["1180px", ""],
+    ["940px", "\\.members-closed "],
+  ]) {
+    const wide = new RegExp(
+      `@media \\(min-width: ${width}\\) {\\s*${scope}\\.call-body\\.with-chat > \\.cards {\\s*display: flex;\\s*}\\s*${scope}\\.call-chat {[^}]*position: relative;[^}]*}\\s*${scope}\\.call-chat \\.text-room {\\s*inset: 0;`,
+    );
+    assert.match(css, wide);
+  }
+});
+
 test("dialogs and their form controls cannot grow beyond the viewport", () => {
   const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
   assert.match(css, /\.fui-DialogSurface\s*{[^}]*max-width:\s*calc\(100vw - 24px\);[^}]*max-height:\s*calc\(100dvh - 24px\);[^}]*min-width:\s*0;/s);

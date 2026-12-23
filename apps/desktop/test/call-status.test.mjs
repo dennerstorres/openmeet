@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { callStatus } from "../src/meeting/call-status.ts";
+import { callStatus, connectionNotice } from "../src/meeting/call-status.ts";
 
 const rejoin = (status, attempt = 2) => ({ status, attempt, limit: 8 });
 
@@ -35,4 +35,21 @@ test("each final reason has its own words and no raw code", () => {
   assert.match(texts[0], /outro aparelho/);
   assert.equal(new Set(texts).size, 3);
   assert.ok(callStatus(null, "disconnected", "CLIENT_INITIATED", false).text.length > 0);
+});
+
+test("the connection notice speaks plain Portuguese and names no metric", () => {
+  assert.equal(connectionNotice("good", "connected", false).label, "Conexão boa");
+  assert.equal(connectionNotice("unstable", "connected", false).label, "Conexão instável");
+  assert.equal(connectionNotice("overloaded", "connected", false).label, "PC sobrecarregado");
+  assert.equal(connectionNotice("overloaded", "connected", true).label, "Aparelho sobrecarregado");
+  for (const quality of ["unstable", "overloaded"]) {
+    const { label, detail } = connectionNotice(quality, "connected", false);
+    assert.notEqual(detail, "");
+    assert.doesNotMatch(label + detail, /jitter|RTT|perda de pacotes|kbps|ms\b/i);
+  }
+});
+
+test("the connection notice is silent without data and while the call drops or returns", () => {
+  assert.equal(connectionNotice(null, "connected", false), null);
+  for (const phase of ["idle", "connecting", "reconnecting", "disconnected", "fatal"]) assert.equal(connectionNotice("unstable", phase, false), null, phase);
 });
