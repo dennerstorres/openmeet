@@ -99,3 +99,7 @@ WAITING_VALIDATION em 2026-12-22. Commit `291d6c0` integrado por fast-forward; `
 IN_PROGRESS em 2026-12-22, por pedido explícito do usuário de lançar a versão. Escopo: F17-06 no instalador e quatro manifests de versão. Faltam a tag anotada `v0.2.29` e a conferência dos quatro assets e do checksum.
 
 WAITING_VALIDATION em 2026-12-22. Commit `c934be2`; `main` e tag anotada `v0.2.29` enviadas atomicamente. CI da tag 51234424829 e da `main` 51234423981 PASS; release 51234424892 PASS (Windows 10m10s, publicação 10s). Release pública em https://github.com/dennerstorres/openmeet/releases/tag/v0.2.29. Quatro assets baixados e conferidos: instalador de 8.407.454 bytes, SHA-256 `3c84138d8bc9a597163f42b1d6c119aa3900e4269bf490f8bbc2f46b96ace7cb` igual ao SHA256SUMS e ao digest do GitHub; `latest.json` declara 0.2.29, URL correta e assinatura igual à do `.sig`. Versão 0.2.29 instalada no PC do usuário.
+
+## F07-23 — Release 0.2.30
+
+IN_PROGRESS em 2026-12-23, por pedido explícito do usuário de lançar a versão. Escopo: F05-02, F04-15 e F04-16 no instalador e quatro manifests de versão. Faltam a tag anotada `v0.2.30` e a conferência dos quatro assets e do checksum.
